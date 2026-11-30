@@ -1,0 +1,93 @@
+schermo sentinella-accesa 4d296b78
+mondo {"ok":true,"trame":240,"ms":3901}
+schermo reti-normali 262945f5
+mondo {"ok":true,"trame":40,"ms":3901}
+schermo con-ripetitore 9f17a4ff
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":240,"ricevute":17,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":40,"ricevute":4,"nota":"SIMULATO: nessuna onda radio"}
+schermo canale-6 b4d1b873
+mondo {"ok":true,"trame":15,"ms":701}
+schermo allarme-deauth ca98ac10
+evento {"tipo":"suono","hz":330,"ms":180}
+evento {"tipo":"wifi.aria","trama":"deauth","inviate":15,"ricevute":15,"nota":"SIMULATO: nessuna onda radio"}
+mondo {"ok":true,"trame":5,"ms":401}
+schermo allarme-gemella d4418148
+evento {"tipo":"suono","hz":330,"ms":180}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":5,"ricevute":5,"nota":"SIMULATO: nessuna onda radio"}
+schermo menu f50c1f5b
+schermo reti-viste 3b25c1e3
+schermo aggiunta bbe24891
+schermo reti-viste-ripetitore fdac24d8
+schermo le-mie-reti 17c5341f
+mondo {"ok":true,"trame":5,"ms":401}
+schermo allarme-impostore 75931c13
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":330,"ms":180}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":5,"ricevute":5,"nota":"SIMULATO: nessuna onda radio"}
+mondo {"ok":true,"trame":40,"ms":3901}
+schermo allarme-pioggia d92fd2c6
+evento {"tipo":"suono","hz":330,"ms":180}
+evento {"tipo":"wifi.aria","trama":"flood","inviate":40,"ricevute":40,"nota":"SIMULATO: nessuna onda radio"}
+mondo {"ok":true,"trame":20,"ms":381}
+mondo {"ok":true,"trame":20,"ms":381}
+evento {"tipo":"wifi.aria","trama":"probe_req","inviate":20,"ricevute":20,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"dati","inviate":20,"ricevute":0,"nota":"SIMULATO: nessuna onda radio"}
+schermo allarmi b9e94db6
+schermo allarme-dettaglio d8443b35
+schermo canali 5246af84
+schermo salva-allarmi 093556df
+script {"ok":true,"testo":"t_s,tipo,ssid,bssid,canale,trame\n11,deauth,\"Casa-Bianchi\",A4:91:B1:2C:10:5E,6,10\n11,twin,\"Casa-Bianchi\",DE:AD:BE:EF:00:01,6,1\n15,impostor,\"Casa-Bianchi\",DE:AD:BE:EF:00:02,6,1\n34,beacon_flood,\"Wi-Fi gratis 30\",02:F1:00:00:00:1D,6,30\n"}
+script {"ok":true,"testo":"[\n  {\"ssid\": \"Casa-Bianchi\", \"bssids\": [\"A4:91:B1:2C:10:5E\", \"A4:91:B1:2C:10:6E\"]}\n]\n"}
+mondo {"ok":true,"trame":18,"ms":201}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":18,"ricevute":0,"nota":"SIMULATO: nessuna onda radio"}
+< {"id":1,"ok":false,"error":{"code":"not_connected","msg":"collegamento non accettato sul Polpo: invia hello"}}
+< {"id":2,"ok":true,"data":{"proto":1,"firmware":"0.6.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":42,"sd":{"ok":true,"total":8.589935e9,"used":360448},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":3,"ok":true,"data":{"active":false,"channel":0,"frames":0,"networks":[],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":0,"frames":0},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[]}}
+< {"id":4,"ok":false,"error":{"code":"bad_args","msg":"channel: 0 (tutti, a salti) oppure un canale da 1 a 13"}}
+< {"id":5,"ok":false,"error":{"code":"bad_args","msg":"ogni rete di mine vuole un ssid di 1-32 byte e da 1 a 4 BSSID scritti come AA:BB:CC:DD:EE:FF"}}
+< {"id":6,"ok":false,"error":{"code":"bad_args","msg":"ogni rete di mine vuole un ssid di 1-32 byte e da 1 a 4 BSSID scritti come AA:BB:CC:DD:EE:FF"}}
+< {"id":7,"ok":true,"data":{"channel":6}}
+< {"id":8,"ok":false,"error":{"code":"busy","msg":"la Sentinella Wi-Fi è già accesa"}}
+< {"id":9,"ok":false,"error":{"code":"busy","msg":"la Sentinella Wi-Fi sta ascoltando: fermala con wids.stop"}}
+schermo collegato-sentinella 7c01ed40
+mondo {"ok":true,"trame":60,"ms":901}
+< {"ev":"wids.stats","data":{"frames":20,"networks":2,"channel":6}}
+< {"id":10,"ok":true,"data":{"active":true,"channel":6,"frames":20,"networks":[{"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"auth":"wpa2","rssi":-48,"mine":true},{"ssid":"TP-Link_Ospiti","bssid":"50:C7:BF:31:9A:40","channel":6,"auth":"open","rssi":-72,"mine":false}],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":2,"frames":20},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[]}}
+mondo {"ok":true,"trame":20,"ms":381}
+mondo {"ok":true,"trame":20,"ms":381}
+< {"id":11,"ok":true,"data":{"active":true,"channel":6,"frames":20,"networks":[{"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"auth":"wpa2","rssi":-48,"mine":true},{"ssid":"TP-Link_Ospiti","bssid":"50:C7:BF:31:9A:40","channel":6,"auth":"open","rssi":-72,"mine":false}],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":2,"frames":20},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[]}}
+mondo {"ok":true,"trame":12,"ms":551}
+mondo {"ok":true,"trame":3,"ms":201}
+< {"ev":"wids.stats","data":{"frames":24,"networks":2,"channel":6}}
+< {"ev":"wids.alarm","data":{"type":"deauth","ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"count":10,"rssi":-42,"t_s":4}}
+< {"ev":"wids.alarm","data":{"type":"twin","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","channel":6,"count":1,"rssi":-55,"t_s":4}}
+< {"ev":"wids.alarm","data":{"type":"impostor","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","channel":6,"count":1,"rssi":-55,"t_s":4}}
+< {"id":12,"ok":true,"data":{"pong":true,"proto":1}}
+< {"id":13,"ok":true,"data":{"active":true,"channel":6,"frames":35,"networks":[{"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"auth":"wpa2","rssi":-48,"mine":true},{"ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","channel":6,"auth":"open","rssi":-55,"mine":false},{"ssid":"TP-Link_Ospiti","bssid":"50:C7:BF:31:9A:40","channel":6,"auth":"open","rssi":-72,"mine":false}],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":3,"frames":35},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[{"type":"deauth","ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"count":10,"rssi":-42,"t_s":4},{"type":"twin","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","channel":6,"count":1,"rssi":-55,"t_s":4},{"type":"impostor","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","channel":6,"count":1,"rssi":-55,"t_s":4}]}}
+< {"id":14,"ok":true,"data":{}}
+< {"id":15,"ok":true,"data":{"active":false,"channel":0,"frames":0,"networks":[],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":0,"frames":0},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[]}}
+< {"id":16,"ok":true,"data":{"networks":[{"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","rssi":-48,"channel":6,"auth":3},{"ssid":"FRITZ!Box 7530 QK","bssid":"3C:A6:2F:90:11:02","rssi":-61,"channel":1,"auth":7},{"ssid":"Vodafone-A7F3","bssid":"D8:0D:17:5B:A7:F3","rssi":-67,"channel":11,"auth":3},{"ssid":"TP-Link_Ospiti","bssid":"50:C7:BF:31:9A:40","rssi":-72,"channel":6,"auth":0},{"ssid":"Stampante-HP","bssid":"F4:39:09:6D:22:B8","rssi":-79,"channel":1,"auth":4},{"ssid":"","bssid":"9C:53:22:0E:71:AC","rssi":-84,"channel":11,"auth":3}]}}
+< {"id":17,"ok":true,"data":{"channel":0}}
+< {"id":18,"ok":true,"data":{"active":true,"channel":5,"frames":0,"networks":[],"channels":[{"channel":1,"networks":0,"frames":0},{"channel":2,"networks":0,"frames":0},{"channel":3,"networks":0,"frames":0},{"channel":4,"networks":0,"frames":0},{"channel":5,"networks":0,"frames":0},{"channel":6,"networks":0,"frames":0},{"channel":7,"networks":0,"frames":0},{"channel":8,"networks":0,"frames":0},{"channel":9,"networks":0,"frames":0},{"channel":10,"networks":0,"frames":0},{"channel":11,"networks":0,"frames":0},{"channel":12,"networks":0,"frames":0},{"channel":13,"networks":0,"frames":0}],"alarms":[]}}
+< {"id":19,"ok":true,"data":{}}
+< {"ev":"link.closed","data":{"reason":"closed_on_device"}}
+mondo {"ok":true,"trame":18,"ms":201}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":60,"ricevute":20,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"probe_req","inviate":20,"ricevute":20,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"dati","inviate":20,"ricevute":0,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"disassoc","inviate":12,"ricevute":12,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":3,"ricevute":3,"nota":"SIMULATO: nessuna onda radio"}
+evento {"tipo":"wifi.aria","trama":"beacon","inviate":18,"ricevute":0,"nota":"SIMULATO: nessuna onda radio"}

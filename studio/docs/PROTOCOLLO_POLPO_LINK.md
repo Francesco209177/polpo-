@@ -109,9 +109,13 @@ Il firmware **non può trasmettere** trame Wi-Fi fatte a mano: la funzione non c
   - `twin`: «rete gemella», una rete con lo stesso nome di un'altra ma BSSID diverso **e** sicurezza più debole
     (per esempio aperta invece di WPA2): le reti con più router e la stessa sicurezza sono normali e non suonano;
   - `impostor`: una delle **tue reti** (`mine`) trasmessa da un BSSID che non è suo;
-  - `beacon_flood`: almeno 30 BSSID mai visti prima in 60 s (molte reti finte che compaiono insieme).
+  - `beacon_flood`: almeno 30 BSSID mai visti prima in 60 s (molte reti finte che compaiono insieme). Nei primi
+    20 s dopo l'accensione e dopo ogni cambio di canale la Sentinella impara le reti che ci sono già: lì i BSSID
+    nuovi non contano, così un palazzo con molte reti non fa scattare l'allarme.
   `count` è il numero di trame che hanno fatto scattare l'allarme; `t_s` i secondi dall'accensione della Sentinella.
 - Evento `wids.stats {frames, networks, channel}` ogni 2 s mentre è accesa.
+- `wids.start` senza `mine` usa le reti salvate sul Polpo (`/polpo/wifi/mie_reti.json`). Mentre la Sentinella è
+  accesa `wifi.scan` risponde `busy`. Si spegne con `wids.stop`, alla fine della sessione o con `bye`.
 - `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa3`, `unknown`.
 - Sul Polpo è anche un'app (*Wi-Fi › Sentinella*) con le stesse regole; le «mie reti» stanno in
   `/polpo/wifi/mie_reti.json` (`[{"ssid": "…", "bssids": ["AA:BB:CC:DD:EE:FF"]}]`).

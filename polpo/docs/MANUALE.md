@@ -174,6 +174,48 @@ Nota: il computer vede sempre una "tastiera" quando colleghi il Polpo. Su macOS 
   - `c` apre il grafico dei canali, con il canale consigliato per il **tuo** router;
   - `s` salva un CSV.
 
+#### Sentinella — dalla versione 0.7.0
+
+Un sensore **solo in ascolto** che ti avvisa se intorno a te c'è un attacco Wi-Fi. Si accende aprendo
+*Wi-Fi › Sentinella* e si spegne uscendo: non resta niente acceso di nascosto.
+
+- **Cosa riconosce** (ogni allarme suona, con i suoni accesi, e compare in un riquadro rosso; al massimo uno ogni
+  30 secondi per rete e tipo):
+  - **Disconnessioni forzate**: almeno 10 trame di disconnessione (deauthentication o disassociation) per la stessa
+    rete in 2 secondi. È il modo per staccare telefoni e computer dal Wi-Fi, a volte per spingerli su una rete falsa.
+  - **Rete gemella**: una rete con lo stesso nome di un'altra ma un router diverso **e** meno protetta (per esempio
+    aperta invece che WPA2). Le reti con più router o ripetitori e la stessa sicurezza sono normali e non suonano.
+  - **Impostore**: una delle **tue reti** trasmessa da un router che non è nel tuo elenco.
+  - **Pioggia di reti finte**: almeno 30 reti mai viste prima in 60 secondi. I primi 20 secondi dopo l'accensione (e
+    dopo ogni cambio di canale) la Sentinella impara le reti che ci sono già, così in un condominio con 40 reti non
+    suona appena accesa.
+- **Il quadro** mostra il canale in ascolto, le trame al secondo, le reti sentite e l'ultimo allarme.
+  - `,` `/` scelgono il canale: **tutti** (salta da 1 a 13, 250 ms ciascuno) oppure uno **fisso**. Per sorvegliare
+    la tua rete scegli il suo canale: saltando, la Sentinella resta su ogni canale solo un tredicesimo del tempo e un
+    attacco breve può sfuggire.
+  - **OK** apre il menu: *Allarmi* (con la spiegazione di ognuno), *Canali* (grafico delle reti e delle trame per
+    canale), *Reti viste*, *Le mie reti*, *Salva gli allarmi*, *Cosa fa*. Scorciatoie: `a` allarmi, `g` canali,
+    `r` reti, `m` mie reti, `s` salva.
+- **Le mie reti.** In *Reti viste* scegli la tua rete (nome e router) e **Aggiungi alle mie reti**; se hai più router o
+  ripetitori aggiungili tutti (fino a 8 reti con 4 router ciascuna). Si salvano in `/polpo/wifi/mie_reti.json`
+  (`[{"ssid": "Casa", "bssids": ["AA:BB:CC:DD:EE:FF"]}]`, si può correggere anche a mano). Senza microSD restano
+  solo finché il Polpo è acceso.
+- **Salva gli allarmi** aggiunge in fondo a `/polpo/logs/sentinella.csv` gli allarmi di quell'ascolto, e solo
+  quelli: secondi dall'accensione della Sentinella, tipo, nome della rete, router (BSSID), canale, trame. Vale finché
+  non esci dalla Sentinella.
+- **Cosa non fa, mai.** Non trasmette niente: il firmware non ha nemmeno la funzione per inviare trame Wi-Fi fatte a
+  mano (niente disconnessioni, reti finte o gemelle: lo controlla la CI). Ascolta solo le **trame di gestione**: le
+  trame di dati, cioè il traffico delle reti, sono scartate dalla radio prima ancora di arrivare al firmware, quindi
+  niente password, handshake o PMKID. Dei beacon legge solo nome della rete, router (BSSID, l'indirizzo pubblico del
+  router), sicurezza e canale.
+- **Riservatezza.** Gli indirizzi dei **dispositivi delle persone** (telefoni, computer) non vengono letti né
+  conservati, e le richieste dei telefoni che cercano le loro reti (probe request) sono ignorate. Reti e allarmi
+  stanno in memoria solo finché la Sentinella è accesa.
+- **Falsi allarmi possibili.** Un router riconfigurato con una sicurezza diversa, una rete ospiti aperta con lo
+  stesso nome di quella di casa, oppure camminare in centro con molte reti nuove intorno (pioggia di reti finte).
+- Mentre la Sentinella ascolta, la *Scansione reti* non si può usare (la radio è occupata); da Polpo Studio la
+  Sentinella si accende con i comandi `wids.*` di Polpo Link.
+
 ### GPIO e I2C
 
 - **Scanner I2C.** Elenca i moduli I2C collegati alla porta Grove e ne suggerisce il nome.
@@ -265,6 +307,9 @@ Possibili problemi conosciuti:
 - **Polpo via Bluetooth** è provato nel simulatore con un telefono finto, non ancora con telefoni e PC veri: la
   sicurezza dell'abbinamento, la velocità e il Bluetooth acceso insieme alla scansione Wi-Fi vanno verificati su un
   Cardputer.
+- La **Sentinella Wi-Fi** è provata nel simulatore con trame inventate: quante trame la radio dell'ESP32-S3 riesce
+  davvero a sentire (anche con Polpo via Bluetooth acceso, che si divide la radio con il Wi-Fi), il salto di canale
+  ogni 250 ms e i falsi allarmi in posti molto affollati vanno verificati su un Cardputer.
 
 Se trovi un problema, annota il **Riepilogo** della diagnostica e cosa stavi facendo.
 

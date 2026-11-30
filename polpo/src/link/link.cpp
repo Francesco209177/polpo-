@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "apps/script_runner.h"
+#include "apps/wids_runner.h"
 #include "board_pins.h"
 #include "core/gfx.h"
 #include "core/screen.h"
@@ -31,6 +32,7 @@
 #include "polpo/nfc/type2.h"
 #include "polpo/rf/subghz.h"
 #include "polpo/util/hex.h"
+#include "polpo/wids/sentinella.h"
 
 #ifndef POLPO_VERSION
 #define POLPO_VERSION "dev"
@@ -63,6 +65,7 @@ std::string activity;  // cosa sta facendo adesso (mostrato sullo schermo)
 bool rf_rx_on = false, rf_raw_on = false, ir_learn_on = false;
 polpo::RcCode last_code{};
 uint32_t last_code_ms = 0;
+uint32_t wids_stats_ms = 0;  // ultimo evento wids.stats
 
 struct Pending {
     enum Kind { None, Confirm, Wifi, Ble, NfcWrite } kind = None;
@@ -598,6 +601,39 @@ void finish_ble() {
     reply_ok(id, d);
 }
 
+// ---------------- Sentinella Wi-Fi (solo ascolto) ----------------
+// Come rf.rx.start: resta accesa finché il PC la ferma o finisce la sessione; nel frattempo il Polpo risponde agli
+// altri comandi. Gli allarmi e le statistiche arrivano come eventi (wids.alarm, wids.stats ogni 2 s).
+
+void on_wids_alarm(const polpo::wids::Alarm& a) {
+    JsonDocument d;
+    polpo::wids::alarm_to_json(a, d.to<JsonObject>());
+    emit("wids.alarm", d);
+    activity = std::string("Sentinella Wi-Fi: allarme ") + polpo::wids::alarm_type_name(a.type);
+}
+
+void cmd_wids_start(uint32_t id, JsonObjectConst a) {
+    if (wids_runner::active()) return reply_err(id, "busy", "la Sentinella Wi-Fi è già accesa");
+    JsonVariantConst ch = a["channel"];
+    if (!ch.isNull() && (!ch.is<int>() || ch.as<int>() < 0 || ch.as<int>() > 13))
+        return reply_err(id, "bad_args", "channel: 0 (tutti, a salti) oppure un canale da 1 a 13");
+    const uint8_t channel = ch.isNull() ? 0 : ch.as<uint8_t>();
+    std::vector<polpo::wids::MyNetwork> mine;
+    if (!a["mine"].isNull()) {
+        std::string err;
+        if (!polpo::wids::mine_from_json(a["mine"], true, mine, err)) return reply_err(id, "bad_args", err.c_str());
+    } else {
+        mine = wids_runner::saved_mine();  // senza "mine": le reti salvate sul Polpo (Wi-Fi › Sentinella › Le mie reti)
+    }
+    if (!wids_runner::start(wids_runner::Owner::Link, channel, mine, on_wids_alarm))
+        return reply_err(id, "io_error", "Wi-Fi non disponibile");
+    wids_stats_ms = millis();
+    activity = channel ? "Sentinella Wi-Fi: canale " + std::to_string(channel) : std::string("Sentinella Wi-Fi: tutti i canali");
+    JsonDocument d;
+    d["channel"] = channel;
+    reply_ok(id, d);
+}
+
 // ---------------- script (PolpoScript) ----------------
 // Il PC può copiare un programma sulla microSD (fs.write), farlo controllare e chiedere di eseguirlo: l'avvio
 // richiede la conferma sul Polpo. Un programma può solo disegnare, suonare, leggere i tasti e i file dei suoi dati.
@@ -841,7 +877,22 @@ void handle(polpo::link::Request& r) {
     if (c.compare(0, 7, "script.") == 0) return cmd_script(id, c, a);
     if (c == "nfc.read") return cmd_nfc_read(id);
     if (c == "nfc.write_ndef") return cmd_nfc_write_ndef(id, a);
+    if (c == "wids.start") return cmd_wids_start(id, a);
+    if (c == "wids.stop") {
+        if (wids_runner::owner() == wids_runner::Owner::Link) {
+            wids_runner::stop();
+            activity.clear();
+        }
+        return reply_ok(id);
+    }
+    if (c == "wids.state") {
+        JsonDocument d;
+        polpo::wids::state_to_json(wids_runner::sentinella(), wids_runner::active(), wids_runner::channel(), d);
+        return reply_ok(id, d);
+    }
     if (c == "wifi.scan") {
+        // La radio sta ascoltando per la Sentinella: una scansione la farebbe saltare da un canale all'altro.
+        if (wids_runner::active()) return reply_err(id, "busy", "la Sentinella Wi-Fi sta ascoltando: fermala con wids.stop");
         WiFi.mode(WIFI_STA);
         WiFi.disconnect();
         if (WiFi.scanNetworks(true, true) != WIFI_SCAN_RUNNING) return reply_err(id, "io_error", "scansione non avviata");
@@ -891,6 +942,7 @@ void stop_all_hardware() {
     ir::tx_end();
     nfc::end();
     ble::end();
+    wids_runner::stop();  // la Sentinella accesa dal PC (spegne anche la modalità promiscua)
     WiFi.mode(WIFI_OFF);
     grove::release();
     activity.clear();
@@ -930,6 +982,13 @@ void poll_events(uint32_t now) {
             emit("ir.learned", d);
             ir::rx_start();
         }
+    }
+    if (wids_runner::owner() == wids_runner::Owner::Link && now - wids_stats_ms >= 2000) {
+        wids_stats_ms += 2000;
+        if (now - wids_stats_ms >= 2000) wids_stats_ms = now;  // il ciclo era fermo: niente raffica di eventi
+        JsonDocument d;
+        polpo::wids::stats_to_json(*wids_runner::sentinella(), wids_runner::channel(), d);
+        emit("wids.stats", d);
     }
 }
 

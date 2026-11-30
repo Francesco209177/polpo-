@@ -4,6 +4,7 @@
 #include <M5Cardputer.h>
 
 #include "apps/apps.h"
+#include "apps/wids_runner.h"
 #include "core/gfx.h"
 #include "core/input.h"
 #include "core/screen.h"
@@ -40,6 +41,7 @@ void loop() {
     M5Cardputer.update();
     const uint32_t now = millis();
     input.update(now);
+    wids_runner::poll(now);  // la Sentinella Wi-Fi, solo se accesa dall'app o da Polpo Link
     pclink::poll(now);
     nav.run_once(now);
     delay(5);

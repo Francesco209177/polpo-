@@ -8,6 +8,7 @@
 #include <USBHIDKeyboard.h>
 #include <WiFi.h>
 #include <Wire.h>
+#include <esp_wifi.h>
 
 #include <deque>
 #include <map>
@@ -532,10 +533,104 @@ bool stato_importa(const uint8_t* dati, size_t n) {
 namespace {
 bool g_wifi_scansione = false;
 uint64_t g_wifi_fine = 0;
+wifi_mode_t g_wifi_modo = WIFI_OFF;
+// La radio in modalità promiscua. Come su ESP-IDF: filtro predefinito "tutto tranne MISC", paese "01" (canali 1-11);
+// con WIFI_OFF il Wi-Fi si spegne del tutto e queste impostazioni si perdono.
+struct Radio {
+    bool promiscua = false;
+    uint32_t filtro = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_CTRL | WIFI_PROMIS_FILTER_MASK_DATA;
+    wifi_promiscuous_cb_t ricevi = nullptr;
+    uint8_t canale = 1;
+    uint8_t canali = 11;
+    char paese[3] = {'0', '1', 0};
+} g_radio;
+bool wifi_acceso() { return g_wifi_modo != WIFI_OFF; }
 }  // namespace
 SimWiFi WiFi;
 bool SimWiFi::mode(wifi_mode_t m) {
-    if (m == WIFI_OFF) g_wifi_scansione = false;
+    if (m == WIFI_OFF) {
+        g_wifi_scansione = false;
+        g_radio = Radio{};
+    }
+    g_wifi_modo = m;
+    return true;
+}
+
+esp_err_t esp_wifi_set_promiscuous_filter(const wifi_promiscuous_filter_t* f) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (!f) return ESP_ERR_INVALID_ARG;
+    g_radio.filtro = f->filter_mask;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_promiscuous_rx_cb(wifi_promiscuous_cb_t cb) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    g_radio.ricevi = cb;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_promiscuous(bool en) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    g_radio.promiscua = en;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_promiscuous(bool* en) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (en) *en = g_radio.promiscua;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_channel(uint8_t primario, wifi_second_chan_t) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (primario < 1 || primario > g_radio.canali) return ESP_ERR_INVALID_ARG;  // fuori dai canali del paese
+    g_radio.canale = primario;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_channel(uint8_t* primario, wifi_second_chan_t* secondario) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (primario) *primario = g_radio.canale;
+    if (secondario) *secondario = WIFI_SECOND_CHAN_NONE;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_storage(wifi_storage_t) { return wifi_acceso() ? ESP_OK : ESP_ERR_WIFI_NOT_INIT; }
+esp_err_t esp_wifi_set_country_code(const char* paese, bool) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (!paese || std::strlen(paese) < 2) return ESP_ERR_INVALID_ARG;
+    const std::string p(paese, 2);
+    g_radio.canali = p == "01" || p == "US" || p == "CA" ? 11 : p == "JP" ? 14 : 13;
+    g_radio.paese[0] = paese[0];
+    g_radio.paese[1] = paese[1];
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_country(wifi_country_t* c) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (!c) return ESP_ERR_INVALID_ARG;
+    *c = wifi_country_t{{g_radio.paese[0], g_radio.paese[1], 0}, 1, g_radio.canali, 20, WIFI_COUNTRY_POLICY_MANUAL};
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_country(const wifi_country_t* c) {
+    if (!wifi_acceso()) return ESP_ERR_WIFI_NOT_INIT;
+    if (!c || c->schan != 1 || c->nchan < 1 || c->nchan > 14) return ESP_ERR_INVALID_ARG;
+    g_radio.canali = c->nchan;
+    g_radio.paese[0] = c->cc[0];
+    g_radio.paese[1] = c->cc[1];
+    return ESP_OK;
+}
+
+bool sim::wifi_consegna(const std::vector<uint8_t>& trama, int rssi, int canale) {
+    if (!wifi_acceso() || !g_radio.promiscua || !g_radio.ricevi || trama.size() < 2 || trama.size() > 2300) return false;
+    if (canale != g_radio.canale) return false;  // la radio è sintonizzata altrove
+    const unsigned tipo = (trama[0] >> 2) & 3u;  // 0 gestione, 1 controllo, 2 dati
+    const wifi_promiscuous_pkt_type_t t = tipo == 0 ? WIFI_PKT_MGMT : tipo == 1 ? WIFI_PKT_CTRL : tipo == 2 ? WIFI_PKT_DATA : WIFI_PKT_MISC;
+    const uint32_t bit = t == WIFI_PKT_MGMT ? WIFI_PROMIS_FILTER_MASK_MGMT
+                         : t == WIFI_PKT_CTRL ? WIFI_PROMIS_FILTER_MASK_CTRL
+                         : t == WIFI_PKT_DATA ? WIFI_PROMIS_FILTER_MASK_DATA
+                                              : WIFI_PROMIS_FILTER_MASK_MISC;
+    if (!(g_radio.filtro & bit)) return false;  // il filtro della radio la scarta: il firmware non la vede
+    std::vector<uint8_t> buf(sizeof(wifi_promiscuous_pkt_t) + trama.size() + 4, 0);  // + FCS (qui a zero)
+    wifi_promiscuous_pkt_t* p = reinterpret_cast<wifi_promiscuous_pkt_t*>(buf.data());
+    p->rx_ctrl.rssi = rssi;
+    p->rx_ctrl.channel = static_cast<unsigned>(canale) & 15u;
+    p->rx_ctrl.sig_len = static_cast<unsigned>(trama.size() + 4) & 0xFFFu;
+    std::memcpy(buf.data() + sizeof(wifi_promiscuous_pkt_t), trama.data(), trama.size());
+    g_radio.ricevi(p, t);
     return true;
 }
 int16_t SimWiFi::scanNetworks(bool, bool) {

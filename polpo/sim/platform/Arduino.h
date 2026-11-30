@@ -38,6 +38,15 @@ inline uint8_t digitalPinToInterrupt(uint8_t pin) { return pin; }
 inline void noInterrupts() {}
 inline void interrupts() {}
 #define IRAM_ATTR
+
+// ---- sezioni critiche di FreeRTOS: qui c'è un solo filo d'esecuzione (le "interruzioni" sono eventi del nucleo) ----
+typedef struct {
+    int fermo;
+} portMUX_TYPE;
+#define portMUX_INITIALIZER_UNLOCKED {0}
+#define portENTER_CRITICAL(m) ((void)(m))
+#define portEXIT_CRITICAL(m) ((void)(m))
+
 #ifndef PROGMEM
 #define PROGMEM
 #endif

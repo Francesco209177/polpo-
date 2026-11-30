@@ -14,7 +14,7 @@ PlatformIO non compila questa cartella: il firmware per il Cardputer non ne è t
 | Motore grafico e caratteri | **veri**: LovyanGFX dentro la libreria M5GFX, la stessa versione del dispositivo; i pixel finiscono in una tela in memoria |
 | Moduli infrarossi, radio 433 MHz, NFC, tastiera USB, porta Grove (`src/hal`) | **codice vero**, compresa la libreria rc-switch; simulato è ciò che sta sotto: piedini, periferica RMT, bus I2C, porta USB, chip del lettore NFC |
 | Bluetooth (`src/hal/ble.cpp`) | **simulato per intero** (`sim/hal/ble.cpp`): la pila Bluetooth vera non esiste qui. Per Polpo Link via Bluetooth c'è un telefono finto; le regole su abbinamento, sessione e notifiche sono quelle vere (`src/link/porta.cpp`, `polpo/link/canali.h`), mentre cifratura e protezione degli attributi della pila vera **non** sono provate |
-| Wi-Fi | **simulato**: la scansione restituisce reti inventate |
+| Wi-Fi | **simulato**: la scansione restituisce reti inventate. Per la Sentinella il driver vero (`src/hal/wifi_sniffer.cpp`) gira così com'è sopra una finta radio (`platform/esp_wifi.h`): modalità promiscua, canale e filtro funzionano come in ESP-IDF, le trame arrivano dal mondo (comando `aria`) |
 | Tempo | **virtuale**: avanza quando il firmware aspetta. I tempi reali dei driver non sono provati |
 | Memoria | quella del PC: i limiti di RAM dell'ESP32 **non** sono simulati |
 | Mondo esterno (`mondo.cpp`, `hal/ble.cpp`) | **inventato**: telecomando, presa a 433 MHz, tag NFC, PC, reti e dispositivi vicini, un telefono che usa Polpo Link via Bluetooth. Nessuna onda viene emessa o ricevuta |
@@ -58,6 +58,30 @@ allo stesso modo sul modulo WebAssembly):
 | `schermo <nome>`, `eventi`, `conta` | impronta dello schermo, eventi del mondo |
 | `stato <file>`, `carica <file>`, `avvia`, `ripeti <n> <riga>` | stato permanente, accensione, ripetizioni |
 
+## Il Wi-Fi nell'aria (Sentinella Wi-Fi, dalla 0.7.0)
+
+Due comandi del mondo (righe `mondo <json>` dei copioni, `sim_mondo` per chi ospita) mettono nell'aria trame Wi-Fi
+802.11 costruite byte per byte come quelle vere. Arrivano al firmware solo come farebbe con la radio vera: Wi-Fi
+acceso, modalità promiscua attiva, radio sintonizzata su quel canale, e solo se il filtro del firmware lascia passare
+quel tipo di trama (la Sentinella chiede solo le trame di gestione: le trame di dati vengono scartate dalla finta
+radio, come da quella vera). Quando parte l'ultima trama di una raffica, l'evento
+`{"tipo":"wifi.aria","trama":…,"inviate":N,"ricevute":K}` dice quante sono arrivate al firmware.
+
+| Comando | Cosa fa |
+|---|---|
+| `{"cmd":"aria","tipo":"beacon"}` | senza `bssid`: ogni rete della scansione (`reti`) trasmette i suoi beacon sul suo canale, con la sua sicurezza e il suo segnale |
+| `{"cmd":"aria","tipo":"beacon","ssid","bssid","canale","sicurezza","rssi"}` | i beacon di una rete; `probe_resp` uguale, ma come probe response indirizzate a un telefono finto |
+| `{"cmd":"aria","tipo":"deauth"\|"disassoc","bssid","canale"}` | trame di disconnessione a nome del router `bssid`, verso il telefono finto |
+| `{"cmd":"aria","tipo":"probe_req","ssid","canale"}` | il telefono finto cerca una rete (il firmware deve ignorarle) |
+| `{"cmd":"aria","tipo":"dati","bssid","canale"}` | traffico di una rete, simile a un EAPOL (la radio non lo deve far arrivare) |
+| `{"cmd":"aria","tipo":"flood","ssid","canale","sicurezza"}` | tante reti finte, ognuna con un BSSID nuovo (`02:F1:00:00:…`) e il nome «`ssid` N» |
+| `{"cmd":"reti"}` con `reti: [...]`, `aggiungi: {...}` o `togli: "<bssid>"` | cambia le reti della scansione (e dei beacon senza `bssid`): ogni rete ha `ssid`, `bssid`, `canale`, `rssi`, `sicurezza` |
+
+Per tutti: `quante` trame (1, al massimo 2000) una ogni `ogni_ms` millisecondi (100), `canale` 1-14 (6), `rssi` in
+dBm (-50). `sicurezza`: `aperta`, `wep`, `wpa`, `wpa2` (predefinita), `wpa/wpa2`, `enterprise`, `wpa3`, `wpa2/wpa3`.
+L'indirizzo del telefono finto (`66:55:44:33:22:11`) compare nelle trame ma non deve mai uscire dal firmware: in
+`tests/15_sentinella.atteso` non c'è.
+
 ## Per il browser
 
 ```bash
@@ -68,7 +92,7 @@ done
 python site/build.py --out site/_site --check --firmware-web build/web    # il sito con il simulatore vero
 ```
 
-Il risultato è `polpo-sim.wasm`: un modulo WebAssembly "nudo" (circa 770 KB), senza codice JavaScript generato e
+Il risultato è `polpo-sim.wasm`: un modulo WebAssembly "nudo" (circa 870 KB), senza codice JavaScript generato e
 senza funzioni di sistema importate, quindi non può toccare file, rete o orologio del computer che lo esegue.
 Espone solo le funzioni di `host/sim.h`. Due compilazioni dagli stessi sorgenti danno lo stesso file, byte per byte.
 Le prove per PC e quelle sul modulo usano lo stesso risultato atteso: schermate identiche punto per punto.

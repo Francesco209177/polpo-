@@ -39,6 +39,12 @@ void osserva_rmt(RicevitoreRmt f);                               // il mondo ric
 bool rmt_in_ascolto(int pin);                                    // il firmware ha avviato una ricezione su `pin`?
 void rmt_consegna(int pin, const std::vector<Impulso>& impulsi); // il mondo consegna un segnale ricevuto
 
+// ---- radio Wi-Fi in ascolto (modalità promiscua, vedi platform/esp_wifi.h) ----
+// Il mondo manda una trama 802.11 (senza FCS: la aggiunge la radio) sul canale `canale`. Arriva al firmware solo come
+// farebbe con la radio vera: Wi-Fi acceso, modalità promiscua attiva, sintonizzato su quel canale e filtro che lascia
+// passare quel tipo di trama (gestione, controllo, dati). true = consegnata.
+bool wifi_consegna(const std::vector<uint8_t>& trama, int rssi, int canale);
+
 // ---- seriale USB (Polpo Link) ----
 void seriale_verso_firmware(const uint8_t* dati, size_t n);
 size_t seriale_dal_firmware(uint8_t* dati, size_t max);

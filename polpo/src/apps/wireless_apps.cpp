@@ -1,4 +1,4 @@
-// Polpo — app Bluetooth (scansione, telecomando multimediale) e Wi-Fi (scansione, canali).
+// Polpo — app Bluetooth (scansione, telecomando multimediale) e Wi-Fi (scansione, canali; la Sentinella è in wids_app.cpp).
 // Solo ascolto e funzioni verso i propri dispositivi: nessun invio di pacchetti arbitrari.
 #include <Arduino.h>
 #include <Network.h>  // incluso esplicitamente: serve alla ricerca delle dipendenze di WiFi
@@ -362,11 +362,13 @@ void open_ble_app() {
 void open_wifi_app() {
     std::vector<MenuItem> items = {
         {"Scansione reti", "", [] { open<WifiScanScreen>(); }},
+        {"Sentinella", "solo ascolto", [] { open_wids_app(); }},
         {"Cosa fa", "", [] {
              show_message("Wi-Fi",
                           "Elenca le reti a 2,4 GHz con canale, segnale e sicurezza, e mostra quali canali sono "
-                          "più affollati: serve a scegliere il canale migliore per il TUO router.\nIl Polpo non si "
-                          "collega a reti altrui e non invia pacchetti di disturbo.");
+                          "più affollati: serve a scegliere il canale migliore per il TUO router.\nLa Sentinella "
+                          "ascolta e avvisa se vede un attacco Wi-Fi intorno a te.\nIl Polpo non si collega a reti "
+                          "altrui e non invia pacchetti di disturbo.");
          }},
     };
     open<MenuScreen>("Wi-Fi", items);

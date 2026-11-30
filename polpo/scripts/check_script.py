@@ -36,6 +36,8 @@ VIETATI = [
     r"\bir::", r"\brf433::", r"\bnfc::", r"\busb_kbd::", r"\bble::", r"\bgrove::", r"\bpclink::", r"\bWiFi\b", r"\bNimBLE",
     r"\bRCSwitch\b", r"\bMFRC522", r"\bSerial\b", r"\bUSBHID", r"\brmt[A-Z]\w*\(", r"\bdigitalWrite\b", r"\bpinMode\b",
     r"\bWire\b", r"\bHTTPClient\b",
+    # la radio Wi-Fi in ascolto (Sentinella): uno script non deve poterla accendere né leggerne le trame
+    r"\bwifi_sniffer::", r"\bwids_runner::", r"\besp_wifi_\w*",
 ]
 
 

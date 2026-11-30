@@ -1,0 +1,148 @@
+# Sentinella Wi-Fi: un sensore solo in ascolto. Le reti di sempre e una rete con più router non suonano; disconnessioni
+# forzate, rete gemella meno protetta, impostore di una delle «mie reti» e pioggia di reti finte sì. Le richieste di
+# probe arrivano alla radio ma il firmware le ignora; le trame di dati non arrivano nemmeno (filtro della radio).
+# Poi la stessa Sentinella da Polpo Link: wids.start / wids.state / wids.stop, eventi wids.alarm e wids.stats.
+attendi 500
+tasto ok
+ripeti 5 tasto giu
+tasto ok
+tasto giu
+tasto ok
+attendi 600
+schermo sentinella-accesa
+# le reti della scansione, ognuna sul suo canale: con il salto 1-13 (250 ms per canale) si sentono tutte
+mondo {"cmd":"aria","tipo":"beacon","quante":40,"ogni_ms":100}
+attendi 4500
+schermo reti-normali
+# un secondo router della rete di casa, con la stessa sicurezza: è normale, nessun allarme
+mondo {"cmd":"aria","tipo":"beacon","ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:6E","canale":11,"sicurezza":"wpa2","rssi":-63,"quante":40,"ogni_ms":100}
+attendi 4500
+schermo con-ripetitore
+eventi
+# canale fisso 6, quello della rete di casa: da «tutti» a 6 sono sei passi
+ripeti 6 tasto destra
+attendi 300
+schermo canale-6
+# disconnessioni forzate: 15 deauth in meno di un secondo a nome del router di casa
+mondo {"cmd":"aria","tipo":"deauth","bssid":"A4:91:B1:2C:10:5E","canale":6,"quante":15,"ogni_ms":50,"rssi":-40}
+attendi 1000
+schermo allarme-deauth
+eventi
+# rete gemella: stesso nome, un altro router, aperta invece che WPA2
+mondo {"cmd":"aria","tipo":"beacon","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","canale":6,"sicurezza":"aperta","rssi":-55,"quante":5,"ogni_ms":100}
+attendi 1000
+schermo allarme-gemella
+eventi
+# le mie reti: dal menu, «Reti viste», si aggiungono i due router di casa (non la gemella aperta)
+tasto ok
+schermo menu
+tasto giu
+tasto giu
+tasto ok
+attendi 200
+schermo reti-viste
+tasto ok
+tasto giu
+tasto ok
+attendi 200
+schermo aggiunta
+tasto indietro
+ripeti 3 tasto giu
+schermo reti-viste-ripetitore
+tasto ok
+tasto giu
+tasto ok
+attendi 200
+tasto indietro
+tasto indietro
+tasto giu
+tasto ok
+schermo le-mie-reti
+tasto indietro
+tasto indietro
+# impostore: la rete di casa da un router sconosciuto, con la stessa sicurezza (non è una gemella)
+mondo {"cmd":"aria","tipo":"beacon","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:02","canale":6,"sicurezza":"wpa2","rssi":-58,"quante":5,"ogni_ms":100}
+attendi 1000
+schermo allarme-impostore
+eventi
+# i primi 20 s dopo il cambio di canale servono a imparare le reti che ci sono; poi 40 reti finte in 4 secondi
+attendi 15000
+mondo {"cmd":"aria","tipo":"flood","canale":6,"quante":40,"ogni_ms":100,"rssi":-60}
+attendi 4500
+schermo allarme-pioggia
+eventi
+# richieste di probe (un telefono che cerca le sue reti) e trame di dati: il contatore delle trame non si muove
+mondo {"cmd":"aria","tipo":"probe_req","ssid":"Rete-di-Marta","canale":6,"quante":20,"ogni_ms":20}
+mondo {"cmd":"aria","tipo":"dati","canale":6,"quante":20,"ogni_ms":20}
+attendi 1000
+eventi
+# elenco degli allarmi, grafico dei canali, registro degli allarmi sulla microSD
+tasto a
+attendi 200
+schermo allarmi
+tasto ok
+attendi 200
+schermo allarme-dettaglio
+tasto indietro
+tasto indietro
+tasto g
+attendi 600
+schermo canali
+tasto indietro
+tasto s
+attendi 200
+schermo salva-allarmi
+tasto indietro
+script {"cmd":"leggi","file":"/polpo/logs/sentinella.csv"}
+script {"cmd":"leggi","file":"/polpo/wifi/mie_reti.json"}
+# chiusa l'app la radio si spegne: le trame non arrivano più
+tasto indietro
+attendi 300
+mondo {"cmd":"aria","tipo":"beacon","quante":3,"ogni_ms":100}
+attendi 1000
+eventi
+# ---- da Polpo Link ----
+seriale {"id":1,"cmd":"wids.start","args":{"channel":6}}
+seriale {"id":2,"cmd":"hello","args":{"client":"prova","proto":1}}
+attendi 200
+tasto destra
+tasto ok
+attendi 300
+seriale {"id":3,"cmd":"wids.state"}
+seriale {"id":4,"cmd":"wids.start","args":{"channel":14}}
+seriale {"id":5,"cmd":"wids.start","args":{"channel":6,"mine":[{"ssid":"Casa-Bianchi","bssids":["A4:91:B1:2C:10:5E","A4:91:B1:2C:10:6E","A4:91:B1:2C:10:7E","A4:91:B1:2C:10:8E","A4:91:B1:2C:10:9E"]}]}}
+seriale {"id":6,"cmd":"wids.start","args":{"channel":6,"mine":[{"ssid":"Casa-Bianchi","bssids":["A4-91-B1-2C-10-5E"]}]}}
+# senza "mine": le reti salvate sul Polpo
+seriale {"id":7,"cmd":"wids.start","args":{"channel":6}}
+seriale {"id":8,"cmd":"wids.start","args":{"channel":0}}
+seriale {"id":9,"cmd":"wifi.scan"}
+attendi 200
+schermo collegato-sentinella
+mondo {"cmd":"aria","tipo":"beacon","quante":10,"ogni_ms":100}
+attendi 2500
+seriale {"id":10,"cmd":"wids.state"}
+# richieste di probe e dati: lo stato resta uguale (nessuna trama in più, nessun indirizzo del telefono)
+mondo {"cmd":"aria","tipo":"probe_req","ssid":"Rete-di-Marta","canale":6,"quante":20,"ogni_ms":20}
+mondo {"cmd":"aria","tipo":"dati","canale":6,"quante":20,"ogni_ms":20}
+attendi 600
+seriale {"id":11,"cmd":"wids.state"}
+# disconnessioni forzate (qui con disassoc) e una gemella aperta, che è anche un impostore della rete di casa
+mondo {"cmd":"aria","tipo":"disassoc","bssid":"A4:91:B1:2C:10:5E","canale":6,"quante":12,"ogni_ms":50,"rssi":-42}
+attendi 1000
+mondo {"cmd":"aria","tipo":"beacon","ssid":"Casa-Bianchi","bssid":"DE:AD:BE:EF:00:01","canale":6,"sicurezza":"aperta","rssi":-55,"quante":3,"ogni_ms":100}
+attendi 1000
+seriale {"id":12,"cmd":"ping"}
+seriale {"id":13,"cmd":"wids.state"}
+seriale {"id":14,"cmd":"wids.stop"}
+seriale {"id":15,"cmd":"wids.state"}
+seriale {"id":16,"cmd":"wifi.scan"}
+attendi 2500
+seriale {"id":17,"cmd":"wids.start","args":{"channel":0,"mine":[{"ssid":"Ufficio","bssids":["00:11:22:33:44:55"]}]}}
+attendi 1000
+seriale {"id":18,"cmd":"wids.state"}
+# la sessione finisce: la Sentinella si spegne con lei
+seriale {"id":19,"cmd":"bye"}
+attendi 300
+mondo {"cmd":"aria","tipo":"beacon","quante":3,"ogni_ms":100}
+attendi 1000
+eventi

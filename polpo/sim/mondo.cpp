@@ -1,12 +1,14 @@
 // Polpo — simulatore: il mondo inventato intorno al Polpo e i comandi con cui l'ospite lo cambia.
 // Qui si "vedono" anche le trasmissioni del firmware (infrarossi, 433 MHz): vengono decodificate e raccontate
-// con un evento, ma nessuna onda viene emessa.
+// con un evento, ma nessuna onda viene emessa. E qui ci sono le trame Wi-Fi "nell'aria" per la Sentinella.
 #include "mondo.h"
 
 #include <ArduinoJson.h>
 
+#include <array>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 
 #include "nucleo.h"
 #include "polpo/ir/ir_codec.h"
@@ -163,6 +165,196 @@ std::string premi_ir(const std::vector<uint32_t>& durate) {
     return "{\"ok\":true,\"ms\":" + std::to_string(totale / 1000) + "}";
 }
 
+// ---------------- l'aria: trame Wi-Fi 802.11 inventate, per la Sentinella ----------------
+// Costruite byte per byte come quelle vere e consegnate alla radio simulata (sim::wifi_consegna), che le fa arrivare
+// al firmware solo se ascolta su quel canale e se il suo filtro le lascia passare.
+
+using Mac = std::array<uint8_t, 6>;
+const Mac kTutti = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+// Il telefono di una persona: compare nelle trame (indirizzo 1 o 2) ma non deve mai uscire dal firmware.
+const Mac kTelefono = {0x66, 0x55, 0x44, 0x33, 0x22, 0x11};
+
+bool leggi_mac(const std::string& s, Mac& m) {
+    unsigned v[6];
+    char coda;
+    if (s.size() != 17 || std::sscanf(s.c_str(), "%2x:%2x:%2x:%2x:%2x:%2x%c", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &coda) != 6) return false;
+    for (int i = 0; i < 6; ++i) m[i] = static_cast<uint8_t>(v[i]);
+    return true;
+}
+
+std::vector<uint8_t> intestazione(uint8_t fc0, uint8_t fc1, const Mac& a1, const Mac& a2, const Mac& a3, uint16_t seq) {
+    std::vector<uint8_t> t = {fc0, fc1, 0x3A, 0x01};
+    for (const Mac* a : {&a1, &a2, &a3}) t.insert(t.end(), a->begin(), a->end());
+    t.push_back(static_cast<uint8_t>(seq << 4));
+    t.push_back(static_cast<uint8_t>(seq >> 4));
+    return t;
+}
+
+void elemento(std::vector<uint8_t>& t, uint8_t id, const std::vector<uint8_t>& corpo) {
+    t.push_back(id);
+    t.push_back(static_cast<uint8_t>(corpo.size()));
+    t.insert(t.end(), corpo.begin(), corpo.end());
+}
+
+std::vector<uint8_t> rsn(std::initializer_list<uint8_t> akm) {
+    std::vector<uint8_t> r = {0x01, 0x00, 0x00, 0x0F, 0xAC, 0x04, 0x01, 0x00, 0x00, 0x0F, 0xAC, 0x04, static_cast<uint8_t>(akm.size()), 0x00};
+    for (uint8_t a : akm) r.insert(r.end(), {0x00, 0x0F, 0xAC, a});
+    r.insert(r.end(), {0x0C, 0x00});
+    return r;
+}
+
+const char* const kSicurezze[] = {"aperta", "wep", "wpa", "wpa2", "wpa/wpa2", "enterprise", "wpa3", "wpa2/wpa3"};  // come wifi_auth_mode_t
+
+int auth_da_testo(const std::string& s) {
+    if (s == "open") return 0;
+    for (int i = 0; i < 8; ++i)
+        if (s == kSicurezze[i]) return i;
+    return -1;
+}
+
+// Beacon (o probe response, indirizzata al telefono che l'ha chiesta) di una rete con la sicurezza `auth`.
+std::vector<uint8_t> trama_beacon(bool risposta, const std::string& ssid, const Mac& bssid, int auth, int canale, uint16_t seq) {
+    std::vector<uint8_t> t = intestazione(risposta ? 0x50 : 0x80, 0, risposta ? kTelefono : kTutti, bssid, bssid, seq);
+    t.insert(t.end(), 8, 0x00);
+    t.insert(t.end(), {0x64, 0x00, static_cast<uint8_t>(auth == 0 ? 0x01 : 0x11), 0x04});
+    elemento(t, 0, std::vector<uint8_t>(ssid.begin(), ssid.end()));
+    elemento(t, 1, {0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18, 0x24});
+    elemento(t, 3, {static_cast<uint8_t>(canale)});
+    switch (auth) {
+        case 2: elemento(t, 221, {0x00, 0x50, 0xF2, 0x01, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02}); break;
+        case 3: elemento(t, 48, rsn({2})); break;
+        case 4:
+            elemento(t, 48, rsn({2}));
+            elemento(t, 221, {0x00, 0x50, 0xF2, 0x01, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02, 0x01, 0x00, 0x00, 0x50, 0xF2, 0x02});
+            break;
+        case 5: elemento(t, 48, rsn({1})); break;
+        case 6: elemento(t, 48, rsn({8})); break;
+        case 7: elemento(t, 48, rsn({2, 8})); break;
+        default: break;
+    }
+    elemento(t, 221, {0x00, 0x50, 0xF2, 0x02, 0x01, 0x01, 0x00, 0x00});  // WMM
+    return t;
+}
+
+struct Raffica {
+    std::string tipo;
+    int totale = 0, inviate = 0, ricevute = 0;
+};
+
+// Manda `trama` dopo `dopo_us`; quando è partita l'ultima della raffica, un evento dice quante sono arrivate al firmware.
+void nell_aria(const std::shared_ptr<Raffica>& r, uint64_t dopo_us, std::vector<uint8_t> trama, int rssi, int canale) {
+    tra(dopo_us, [r, trama, rssi, canale] {
+        if (wifi_consegna(trama, rssi, canale)) ++r->ricevute;
+        if (++r->inviate == r->totale)
+            evento("{\"tipo\":\"wifi.aria\",\"trama\":" + json_testo(r->tipo) + ",\"inviate\":" + std::to_string(r->inviate) +
+                   ",\"ricevute\":" + std::to_string(r->ricevute) + ",\"nota\":\"SIMULATO: nessuna onda radio\"}");
+    });
+}
+
+std::string aria(const JsonDocument& doc) {
+    const std::string tipo = doc["tipo"] | "beacon";
+    const int quante = std::max(1, std::min(2000, doc["quante"] | 1));
+    const int ogni_ms = std::max(1, std::min(60000, doc["ogni_ms"] | 100));
+    const int canale = doc["canale"] | 6;
+    const int rssi = std::max(-100, std::min(-10, doc["rssi"] | -50));
+    const std::string ssid = doc["ssid"] | "";
+    Mac bssid{};
+    const bool ha_bssid = doc["bssid"].is<const char*>();
+    if (ha_bssid && !leggi_mac(doc["bssid"].as<const char*>(), bssid)) return "{\"ok\":false,\"errore\":\"bssid va scritto come AA:BB:CC:DD:EE:FF\"}";
+    if (canale < 1 || canale > 14) return "{\"ok\":false,\"errore\":\"canale da 1 a 14\"}";
+    const int auth = auth_da_testo(doc["sicurezza"] | (tipo == "flood" ? "aperta" : "wpa2"));
+    if (auth < 0) return "{\"ok\":false,\"errore\":\"sicurezza: aperta, wep, wpa, wpa2, wpa/wpa2, enterprise, wpa3 o wpa2/wpa3\"}";
+    auto r = std::make_shared<Raffica>();
+    r->tipo = tipo;
+    const uint64_t passo = static_cast<uint64_t>(ogni_ms) * 1000;
+    if (tipo == "beacon" || tipo == "probe_resp") {
+        const bool risposta = tipo == "probe_resp";
+        if (ha_bssid) {
+            r->totale = quante;
+            for (int i = 0; i < quante; ++i) nell_aria(r, 1000 + i * passo, trama_beacon(risposta, ssid, bssid, auth, canale, static_cast<uint16_t>(i)), rssi, canale);
+        } else {  // senza bssid: tutte le reti del mondo (quelle della scansione), ognuna sul suo canale
+            const auto reti = g_mondo.reti;
+            r->totale = quante * static_cast<int>(reti.size());
+            if (r->totale == 0) return "{\"ok\":false,\"errore\":\"nel mondo non ci sono reti\"}";
+            for (size_t j = 0; j < reti.size(); ++j) {
+                Mac b{};
+                if (!leggi_mac(reti[j].bssid, b)) b = Mac{0x02, 0, 0, 0, 0, static_cast<uint8_t>(j)};
+                for (int i = 0; i < quante; ++i)
+                    nell_aria(r, 1000 + j * 7000 + i * passo, trama_beacon(risposta, reti[j].ssid, b, reti[j].auth, reti[j].canale, static_cast<uint16_t>(i)), reti[j].rssi, reti[j].canale);
+            }
+        }
+    } else if (tipo == "deauth" || tipo == "disassoc") {
+        if (!ha_bssid) return "{\"ok\":false,\"errore\":\"manca il bssid della rete\"}";
+        r->totale = quante;
+        for (int i = 0; i < quante; ++i) {  // a nome del router (vero o falso) verso il telefono
+            std::vector<uint8_t> t = intestazione(tipo == "deauth" ? 0xC0 : 0xA0, 0, kTelefono, bssid, bssid, static_cast<uint16_t>(i));
+            t.insert(t.end(), {0x07, 0x00});
+            nell_aria(r, 1000 + i * passo, t, rssi, canale);
+        }
+    } else if (tipo == "probe_req") {  // un telefono che cerca le sue reti
+        r->totale = quante;
+        for (int i = 0; i < quante; ++i) {
+            std::vector<uint8_t> t = intestazione(0x40, 0, kTutti, kTelefono, kTutti, static_cast<uint16_t>(i));
+            elemento(t, 0, std::vector<uint8_t>(ssid.begin(), ssid.end()));
+            elemento(t, 1, {0x82, 0x84, 0x8B, 0x96});
+            nell_aria(r, 1000 + i * passo, t, rssi, canale);
+        }
+    } else if (tipo == "dati") {  // traffico di una rete (sembra un EAPOL): la radio non deve nemmeno passarlo
+        if (!ha_bssid) bssid = Mac{0xA4, 0x91, 0xB1, 0x2C, 0x10, 0x5E};
+        r->totale = quante;
+        for (int i = 0; i < quante; ++i) {
+            std::vector<uint8_t> t = intestazione(0x08, 0x01, bssid, kTelefono, bssid, static_cast<uint16_t>(i));
+            t.insert(t.end(), {0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00, 0x88, 0x8E, 0x02, 0x03, 0x00, 0x5F});
+            nell_aria(r, 1000 + i * passo, t, rssi, canale);
+        }
+    } else if (tipo == "flood") {  // tante reti finte, ognuna con un BSSID nuovo
+        r->totale = quante;
+        for (int i = 0; i < quante; ++i) {
+            const Mac b = {0x02, 0xF1, 0x00, 0x00, static_cast<uint8_t>(i >> 8), static_cast<uint8_t>(i)};
+            const std::string nome = (ssid.empty() ? std::string("Wi-Fi gratis") : ssid) + " " + std::to_string(i + 1);
+            nell_aria(r, 1000 + i * passo, trama_beacon(false, nome, b, auth, canale, 0), rssi, canale);
+        }
+    } else {
+        return "{\"ok\":false,\"errore\":\"tipo: beacon, probe_resp, deauth, disassoc, probe_req, dati o flood\"}";
+    }
+    const uint64_t ultima = (static_cast<uint64_t>(quante) - 1) * passo + 1000;
+    return "{\"ok\":true,\"trame\":" + std::to_string(r->totale) + ",\"ms\":" + std::to_string(ultima / 1000) + "}";
+}
+
+std::string reti(const JsonDocument& doc) {
+    auto leggi = [](JsonVariantConst v, ReteWifi& r) {
+        Mac m;
+        r.ssid = v["ssid"] | "";
+        r.bssid = v["bssid"] | "";
+        r.rssi = std::max(-100, std::min(-10, v["rssi"] | -60));
+        r.canale = v["canale"] | 6;
+        r.auth = auth_da_testo(v["sicurezza"] | "wpa2");
+        return leggi_mac(r.bssid, m) && r.canale >= 1 && r.canale <= 14 && r.auth >= 0;
+    };
+    if (doc["reti"].is<JsonArrayConst>()) {
+        std::vector<ReteWifi> nuove;
+        for (JsonVariantConst v : doc["reti"].as<JsonArrayConst>()) {
+            ReteWifi r{};
+            if (!leggi(v, r)) return "{\"ok\":false,\"errore\":\"ogni rete vuole bssid, canale da 1 a 14 e una sicurezza valida\"}";
+            nuove.push_back(r);
+        }
+        g_mondo.reti = nuove;
+    }
+    if (doc["aggiungi"].is<JsonObjectConst>()) {
+        ReteWifi r{};
+        if (!leggi(doc["aggiungi"], r)) return "{\"ok\":false,\"errore\":\"la rete vuole bssid, canale da 1 a 14 e una sicurezza valida\"}";
+        auto& v = g_mondo.reti;
+        v.erase(std::remove_if(v.begin(), v.end(), [&r](const ReteWifi& x) { return x.bssid == r.bssid; }), v.end());
+        v.push_back(r);
+    }
+    if (doc["togli"].is<const char*>()) {
+        const std::string b = doc["togli"].as<const char*>();
+        auto& v = g_mondo.reti;
+        v.erase(std::remove_if(v.begin(), v.end(), [&b](const ReteWifi& x) { return x.bssid == b; }), v.end());
+    }
+    return "{\"ok\":true,\"reti\":" + std::to_string(g_mondo.reti.size()) + "}";
+}
+
 const char* nome_modulo(Modulo m) {
     switch (m) {
         case Modulo::Rfid2: return "rfid2";
@@ -305,6 +497,8 @@ std::string comando(const std::string& json) {
         pin_imposta(pin, doc["livello"] | false);
         return stato_json();
     }
+    if (cmd == "aria") return aria(doc);
+    if (cmd == "reti") return reti(doc);
     if (cmd == "radiocomando") return premi_433(doc["valore"] | 0u, doc["bit"] | 24, doc["protocollo"] | 1, doc["impulso"] | 0, doc["ripetizioni"] | 8);
     if (cmd == "telecomando") {
         std::vector<uint32_t> durate;

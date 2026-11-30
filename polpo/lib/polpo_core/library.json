@@ -1,7 +1,7 @@
 {
   "name": "polpo_core",
   "version": "0.6.0",
-  "description": "Logica pura (senza hardware) del firmware Polpo: formati file, protocolli IR, layout tastiera, DuckyScript, NDEF, analisi impulsi.",
+  "description": "Logica pura (senza hardware) del firmware Polpo: formati file, protocolli IR, layout tastiera, DuckyScript, NDEF, analisi impulsi, trame Wi-Fi della Sentinella.",
   "license": "MIT",
   "platforms": "*",
   "frameworks": "*",
