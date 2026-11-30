@@ -1,0 +1,82 @@
+ble-collega {"ok":false,"errore":"nessun Polpo nei dintorni: il Link via Bluetooth è spento"}
+ble-stato {"acceso":false,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
+schermo impostazioni-bluetooth-acceso 92a2d06e
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"ble.annuncio","nome":"Polpo-7E57","servizio":"506f6c70-6f4c-696e-6b00-000000000001","nota":"SIMULATO: nessun segnale Bluetooth emesso"}
+ble-collega {"ok":true,"cifrato":false,"codice_chiesto":false}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
+evento {"tipo":"ble.scollegato","da":"polpo"}
+ble rifiutato: collegamento non abbinato
+schermo telecomando-rifiutato d5e1dae3
+schermo abbina-in-attesa e204233c
+ble-collega {"ok":true,"cifrato":false,"codice_chiesto":true}
+schermo abbina-codice 19f98813
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"ble.codice","codice":"988764","nota":"SIMULATO: il codice che il Polpo mostra sullo schermo"}
+evento {"tipo":"suono","hz":1760,"ms":60}
+ble-abbina {"ok":false,"errore":"codice sbagliato: abbinamento non riuscito"}
+schermo abbina-non-riuscito f55a345d
+ble-collega {"ok":true,"cifrato":false,"codice_chiesto":true}
+evento {"tipo":"suono","hz":330,"ms":180}
+evento {"tipo":"ble.codice","codice":"166481","nota":"SIMULATO: il codice che il Polpo mostra sullo schermo"}
+evento {"tipo":"suono","hz":1760,"ms":60}
+ble-abbina {"ok":true,"abbinato":true}
+schermo abbinato 4c855f64
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":0,"notifiche":0,"pezzo_max":0}
+ble< {"id":2,"ok":true,"data":{"pong":true,"proto":1}}
+ble< {"id":3,"ok":false,"error":{"code":"not_connected","msg":"collegamento non accettato sul Polpo: invia hello"}}
+schermo richiesta-via-bluetooth e9c70f90
+schermo collegato-via-bluetooth 588879c7
+ble< {"id":4,"ok":true,"data":{"proto":1,"firmware":"0.5.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":8,"sd":{"ok":true,"total":8.589935e9,"used":294912},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"ble"}}
+ble< {"id":5,"ok":true,"data":{"proto":1,"firmware":"0.5.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":9,"sd":{"ok":true,"total":8.589935e9,"used":294912},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"ble"}}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":4,"notifiche":6,"pezzo_max":244}
+ble< {"id":5,"ok":true,"data":{"written":465,"final":true}}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":4,"notifiche":1,"pezzo_max":55}
+ble< {"id":6,"ok":true,"data":{"size":465,"offset":0,"data":"UG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4g","crc32":1516965307,"eof":true}}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":1,"notifiche":3,"pezzo_max":244}
+ble< {"id":0,"ok":false,"error":{"code":"line_too_long","msg":"riga oltre 2048 byte"}}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":9,"notifiche":1,"pezzo_max":82}
+< {"id":7,"ok":true,"data":{"pong":true,"proto":1}}
+< {"id":8,"ok":false,"error":{"code":"busy","msg":"il Polpo è già collegato via Bluetooth"}}
+< {"id":9,"ok":false,"error":{"code":"not_connected","msg":"collegamento non accettato sul Polpo: invia hello"}}
+mondo {"ok":true,"modulo":"rf433","sd":true,"batteria":82,"in_carica":false,"pc":true,"telefono":true,"tag":false,"tipo_tag":"ntag213","luminosita":170}
+ble< {"id":10,"ok":true,"data":{}}
+schermo in-ascolto-433 1772180c
+ble-scollega {"ok":true}
+schermo sessione-bluetooth-chiusa dbd959c0
+schermo richiesta-via-usb 2029cd5f
+< {"id":11,"ok":false,"error":{"code":"denied","msg":"collegamento rifiutato sul Polpo"}}
+< {"id":12,"ok":true,"data":{"pong":true,"proto":1}}
+ble-collega {"ok":true,"cifrato":true}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":true,"cifrato":true,"legame":true,"mtu":247,"scritture":1,"notifiche":1,"pezzo_max":30}
+ble< {"id":14,"ok":true,"data":{"pong":true,"proto":1}}
+ble< {"id":15,"ok":false,"error":{"code":"not_connected","msg":"collegamento non accettato sul Polpo: invia hello"}}
+schermo dimentica-conferma 196a25b1
+schermo dimenticati 204a8dd6
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":2,"notifiche":2,"pezzo_max":112}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"ble.scollegato","da":"polpo"}
+ble-collega {"ok":true,"cifrato":false,"codice_chiesto":false}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
+schermo abbina-scaduto d7499a94
+ble-collega {"ok":true,"cifrato":false,"codice_chiesto":false}
+ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
+stato 7067 byte
+--- riavvio
+carica ok
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"ble.annuncio","nome":"Polpo-7E57","servizio":"506f6c70-6f4c-696e-6b00-000000000001","nota":"SIMULATO: nessun segnale Bluetooth emesso"}
+schermo impostazioni-bluetooth-spento 1712e40e
+ble-collega {"ok":false,"errore":"nessun Polpo nei dintorni: il Link via Bluetooth è spento"}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"ble.spento"}

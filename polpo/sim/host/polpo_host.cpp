@@ -11,6 +11,11 @@
 //   mondo <json>            comando al mondo simulato (vedi sim/mondo.cpp); stampa la risposta
 //   script <json>           comando per i programmi PolpoScript (vedi sim_script in host/sim.h); stampa la risposta
 //   seriale <riga>          manda una riga sulla porta USB (Polpo Link) e stampa le risposte
+//   ble-collega [abbinato]  un telefono finto si collega al Polpo via Bluetooth (abbinato: crede di avere un legame)
+//   ble-abbina <codice>     il telefono finto scrive il codice di 6 cifre mostrato dal Polpo
+//   ble <riga>              manda una riga via Bluetooth (a pezzi di MTU - 3 byte) e stampa le risposte («ble< »)
+//   ble-stato               stato del collegamento Bluetooth, scritture e notifiche dall'ultima volta
+//   ble-scollega            il telefono finto chiude il collegamento
 //   schermo <nome>          stampa l'impronta dello schermo e, se c'è la cartella, salva <nome>.ppm
 //   eventi                  stampa gli eventi accumulati (trasmissioni simulate, suoni...)
 //   conta                   li toglie dalla coda stampando solo quanti erano, per tipo
@@ -86,6 +91,15 @@ void conta_eventi() {
     std::string riga = "conta";
     for (const auto& q : quanti) riga += " " + q.first + "=" + std::to_string(q.second);
     std::printf("%s\n", riga.c_str());
+}
+
+void stampa_ble() {
+    uint8_t b[4096];
+    std::string resto;
+    size_t n;
+    while ((n = sim_ble_leggi(b, sizeof b)) > 0) resto.append(reinterpret_cast<char*>(b), n);
+    std::istringstream righe(resto);
+    for (std::string r; std::getline(righe, r);) std::printf("ble< %s\n", r.c_str());
 }
 
 void stampa_seriale() {
@@ -179,6 +193,19 @@ int main(int argc, char** argv) {
             sim_seriale_scrivi(reinterpret_cast<const uint8_t*>(r.data()), r.size());
             sim_avanza(100);
             stampa_seriale();
+        } else if (cmd == "ble") {
+            const std::string r = resto + "\n";
+            if (sim_ble_scrivi(reinterpret_cast<const uint8_t*>(r.data()), r.size()) < 0) std::printf("ble rifiutato: collegamento non abbinato\n");
+            sim_avanza(100);
+            stampa_ble();
+        } else if (cmd == "ble-collega") {
+            std::printf("ble-collega %s\n", sim_ble_collega(resto == "abbinato"));
+        } else if (cmd == "ble-abbina") {
+            std::printf("ble-abbina %s\n", sim_ble_abbina(static_cast<uint32_t>(std::strtoul(resto.c_str(), nullptr, 10))));
+        } else if (cmd == "ble-scollega") {
+            std::printf("ble-scollega %s\n", sim_ble_scollega());
+        } else if (cmd == "ble-stato") {
+            std::printf("ble-stato %s\n", sim_ble_stato());
         } else if (cmd == "schermo") {
             std::printf("schermo %s %08x\n", resto.c_str(), sim_impronta_schermo());
             if (!cartella.empty()) {

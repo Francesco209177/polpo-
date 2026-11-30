@@ -16,3 +16,4 @@ void open_files_app();
 void open_settings_app();
 void open_about_app();
 void open_diag_app();
+void open_prova_app();  // prova guidata sul Cardputer vero, con rapporto sulla microSD

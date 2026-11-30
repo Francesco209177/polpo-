@@ -112,6 +112,8 @@ void test_responses() {
     TEST_ASSERT_FALSE(find_command("hello")->needs_session);
 }
 
+void run_canali_tests();  // test_canali.cpp: cavo USB e Bluetooth
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_golden_cases);
@@ -120,5 +122,6 @@ int main() {
     RUN_TEST(test_crc32);
     RUN_TEST(test_paths);
     RUN_TEST(test_responses);
+    run_canali_tests();
     return UNITY_END();
 }

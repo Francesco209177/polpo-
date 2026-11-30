@@ -165,6 +165,9 @@ Nota: il computer vede sempre una "tastiera" quando colleghi il Polpo. Su macOS 
   - OK fa play/pausa;
   - `m` toglie l'audio.
 
+  Il telecomando non si può usare mentre **Polpo via Bluetooth** è acceso (vedi sotto): spegnilo prima in
+  Impostazioni.
+
 ### Wi-Fi
 
 - **Scansione reti.** Mostra nome, canale, segnale e sicurezza; le reti aperte o WEP sono evidenziate.
@@ -203,7 +206,34 @@ giochi, dadi, cronometri. Il manuale del linguaggio è in [POLPOSCRIPT.md](POLPO
   - test del LED infrarosso (il LED si vede viola con la fotocamera del telefono);
   - contatore di segnali del ricevitore 433;
   - riepilogo.
-- **Impostazioni.** Luminosità, suoni, layout BadUSB, ripetizioni IR e 433, ricrea cartelle SD.
+- **Impostazioni.** Luminosità, suoni, layout BadUSB, ripetizioni IR e 433, Polpo via Bluetooth, ricrea cartelle SD.
+
+### Polpo via Bluetooth — dalla versione 0.6.0
+
+Polpo Studio (sul PC o sul telefono) può controllare il Polpo anche **senza cavo**, via Bluetooth Low Energy: stessi
+comandi e stesse conferme sullo schermo del cavo USB.
+
+- **Spento di serie.** Si accende in *Impostazioni › Polpo via Bluetooth* (`acceso` / `spento`, vale subito e resta
+  dopo lo spegnimento). Spento, il Polpo non si fa vedere da nessuno.
+- **Abbinare un telefono o un PC** (una volta sola per dispositivo):
+  1. *Impostazioni › Abbina un dispositivo* (la voce c'è quando Polpo via Bluetooth è acceso): lo schermo mostra il
+     nome del Polpo, per esempio `Polpo-A13E` (le ultime cifre cambiano da un Polpo all'altro), e un conto alla
+     rovescia di **60 secondi**.
+  2. Da Polpo Studio, sul telefono o sul PC, scegli quel nome tra i dispositivi Bluetooth.
+  3. Il Polpo mostra un **codice di 6 cifre**: scrivilo sul telefono o sul PC. Il codice cambia ogni volta.
+  4. "Abbinato!": da ora quel dispositivo si collega senza codice.
+
+  Fuori da quei 60 secondi nessuno si può abbinare: un dispositivo sconosciuto che prova a collegarsi viene
+  scollegato. Se sbagli il codice puoi riprovare finché il conto alla rovescia non finisce.
+- **Collegarsi.** Come con il cavo, il Polpo chiede *"… chiede di controllare il Polpo via Bluetooth. Accetti?"*; la
+  schermata diventa **Collegato via Bluetooth** e `` ` `` scollega. Se il telefono si allontana o spegne il
+  Bluetooth, il collegamento si chiude da solo e il Polpo smette quello che stava facendo per lui.
+- **Un collegamento alla volta.** Mentre Polpo Studio è collegato via Bluetooth, il cavo USB non può aprirne un altro
+  (e viceversa): chiudi prima quello aperto.
+- **Dimentica gli abbinati** cancella tutti i dispositivi abbinati, compreso il telecomando multimediale: per usarli
+  di nuovo vanno riabbinati.
+- Con Polpo via Bluetooth acceso il **telecomando multimediale** non si può usare; la scansione Bluetooth e quella
+  Wi-Fi funzionano.
 
 ---
 
@@ -232,6 +262,9 @@ Possibili problemi conosciuti:
 - **Segnali IR molto lunghi** (alcuni condizionatori) possono essere troncati in apprendimento.
 - I protocolli **Kaseikyo** (Panasonic) e **NEC42** sono implementati dalle specifiche pubbliche e verificati con un codice noto, ma non con un telecomando vero.
 - La batteria del v1.1 è piccola: per i moduli usa preferibilmente il cavo USB collegato.
+- **Polpo via Bluetooth** è provato nel simulatore con un telefono finto, non ancora con telefoni e PC veri: la
+  sicurezza dell'abbinamento, la velocità e il Bluetooth acceso insieme alla scansione Wi-Fi vanno verificati su un
+  Cardputer.
 
 Se trovi un problema, annota il **Riepilogo** della diagnostica e cosa stavi facendo.
 

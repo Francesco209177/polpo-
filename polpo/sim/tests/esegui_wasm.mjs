@@ -68,6 +68,18 @@ function esegui(riga) {
     polpo.serialeScrivi(resto + "\n");
     polpo.avanza(100);
     for (const r of polpo.serialeLeggi().split("\n")) if (r) console.log(`< ${r}`);
+  } else if (cmd === "ble") {
+    if (polpo.bleScrivi(resto + "\n") < 0) console.log("ble rifiutato: collegamento non abbinato");
+    polpo.avanza(100);
+    for (const r of polpo.bleLeggi().split("\n")) if (r) console.log(`ble< ${r}`);
+  } else if (cmd === "ble-collega") {
+    console.log(`ble-collega ${polpo.bleCollegaTesto(resto === "abbinato")}`);
+  } else if (cmd === "ble-abbina") {
+    console.log(`ble-abbina ${polpo.bleAbbinaTesto(parseInt(resto, 10) || 0)}`);
+  } else if (cmd === "ble-scollega") {
+    console.log(`ble-scollega ${polpo.bleScollegaTesto()}`);
+  } else if (cmd === "ble-stato") {
+    console.log(`ble-stato ${polpo.bleStatoTesto()}`);
   } else if (cmd === "schermo") {
     console.log(`schermo ${resto} ${hex8(polpo.impronta())}`);
   } else if (cmd === "eventi") {

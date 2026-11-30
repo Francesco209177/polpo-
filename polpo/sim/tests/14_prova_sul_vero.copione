@@ -1,0 +1,63 @@
+# Prova sul vero: la prova guidata in undici passi nel mondo simulato, con il rapporto salvato sulla microSD.
+attendi 500
+tasto ok
+ripeti 9 tasto giu
+tasto ok
+attendi 200
+schermo diagnostica
+tasto ok
+attendi 200
+schermo prova-conferma
+tasto destra
+tasto ok
+attendi 300
+schermo prova-schermo
+tasto ok
+attendi 200
+scrivi polpo
+tasto giu
+tasto g0
+attendi 200
+schermo prova-tastiera
+tasto ok
+attendi 1200
+conta
+schermo prova-suono
+tasto ok
+attendi 200
+schermo prova-batteria
+tasto ok
+attendi 200
+schermo prova-microsd
+tasto ok
+attendi 200
+schermo prova-memoria
+tasto ok
+attendi 3000
+schermo prova-wifi
+tasto ok
+attendi 7000
+schermo prova-bluetooth
+tasto ok
+attendi 5600
+conta
+schermo prova-infrarossi
+tasto ok
+attendi 200
+schermo prova-grove
+tasto ok
+attendi 61000
+schermo prova-durata
+tasto ok
+attendi 300
+schermo prova-fine
+tasto ok
+attendi 300
+# il rapporto è sulla microSD: lo si vede anche con Polpo Studio
+seriale {"id":1,"cmd":"hello","args":{"client":"prova","proto":1}}
+attendi 200
+tasto destra
+tasto ok
+attendi 300
+seriale {"id":2,"cmd":"fs.list","args":{"path":"/polpo/logs"}}
+seriale {"id":3,"cmd":"bye"}

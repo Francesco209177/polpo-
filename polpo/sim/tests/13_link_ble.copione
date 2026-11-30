@@ -1,0 +1,143 @@
+# Polpo Link via Bluetooth: spento di serie, acceso dalle Impostazioni, abbinamento solo con il codice sullo schermo
+# e solo nella finestra di 60 s, sessione come sul cavo, una sola sessione alla volta tra cavo e Bluetooth.
+# Dall'altra parte c'è un telefono finto (sim/hal/ble.cpp): nessun segnale Bluetooth vero.
+attendi 500
+# spento di serie: il Polpo non annuncia niente e nessuno si collega
+ble-collega
+ble-stato
+# Impostazioni › Polpo via Bluetooth: acceso
+tasto ok
+ripeti 10 tasto giu
+tasto ok
+ripeti 5 tasto giu
+tasto ok
+attendi 200
+schermo impostazioni-bluetooth-acceso
+eventi
+# fuori dalla finestra di abbinamento il telefono chiede un codice: il Polpo non lo mostra e lo scollega
+ble-collega
+attendi 200
+ble-stato
+eventi
+ble {"id":1,"cmd":"ping"}
+# il telecomando Bluetooth non si può usare mentre il Link via Bluetooth è acceso
+tasto indietro
+ripeti 6 tasto su
+tasto ok
+tasto giu
+tasto ok
+attendi 200
+schermo telecomando-rifiutato
+tasto ok
+tasto indietro
+ripeti 6 tasto giu
+tasto ok
+ripeti 6 tasto giu
+# Abbina un dispositivo: la finestra si apre per 60 s
+tasto ok
+attendi 300
+schermo abbina-in-attesa
+ble-collega
+attendi 300
+schermo abbina-codice
+eventi
+# un codice sbagliato fa fallire l'abbinamento (il telefono finto si scollega); si riprova finché la finestra è aperta
+ble-abbina 999999
+attendi 300
+schermo abbina-non-riuscito
+ble-collega
+attendi 300
+eventi
+ble-abbina 166481
+attendi 300
+schermo abbinato
+ble-stato
+tasto indietro
+# la sessione: come sul cavo, con la conferma sullo schermo
+ble {"id":2,"cmd":"ping"}
+ble {"id":3,"cmd":"info"}
+ble {"id":4,"cmd":"hello","args":{"client":"Telefono di prova"}}
+attendi 200
+schermo richiesta-via-bluetooth
+tasto destra
+tasto ok
+attendi 300
+schermo collegato-via-bluetooth
+ble {"id":5,"cmd":"info"}
+ble-stato
+# una riga più lunga di un pezzo (244 byte) verso il Polpo, e una risposta lunga che torna a più notifiche
+ble {"id":5,"cmd":"fs.write","args":{"path":"/polpo/logs/ble.txt","offset":0,"data":"UG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4gUG9scG8gdmlhIEJsdWV0b290aDogdW5hIHJpZ2EgbHVuZ2EgY2hlIGFycml2YSBhIHBlenppIGRhIDI0NCBieXRlIGUgdG9ybmEgaW5kaWV0cm8gYSBwZXp6aS4g","crc32":1516965307,"final":true}}
+ble-stato
+ble {"id":6,"cmd":"fs.read","args":{"path":"/polpo/logs/ble.txt","offset":0,"len":768}}
+ble-stato
+# righe oltre 2048 byte: line_too_long anche via Bluetooth
+ble {"id":13,"cmd":"ping","x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+ble-stato
+# il cavo USB nel frattempo: ping sì, hello busy (c'è già la sessione Bluetooth), il resto not_connected
+seriale {"id":7,"cmd":"ping"}
+seriale {"id":8,"cmd":"hello","args":{"client":"Polpo Studio"}}
+seriale {"id":9,"cmd":"info"}
+# il telefono si allontana: la sessione finisce come con bye (link.closed non ha più dove andare)
+mondo {"cmd":"modulo","valore":"rf433"}
+ble {"id":10,"cmd":"rf.rx.start"}
+schermo in-ascolto-433
+ble-scollega
+attendi 300
+schermo sessione-bluetooth-chiusa
+seriale {"id":11,"cmd":"hello","args":{"client":"Polpo Studio"}}
+attendi 200
+schermo richiesta-via-usb
+tasto indietro
+attendi 200
+seriale {"id":12,"cmd":"ping"}
+# un telefono abbinato che torna si cifra subito, senza codice; senza sessione può solo fare ping
+ble-collega abbinato
+attendi 200
+ble-stato
+ble {"id":14,"cmd":"ping"}
+ble {"id":15,"cmd":"info"}
+# Dimentica gli abbinati: cancella i legami e scollega chi c'è
+tasto ok
+ripeti 10 tasto giu
+tasto ok
+ripeti 7 tasto giu
+tasto ok
+attendi 200
+schermo dimentica-conferma
+tasto destra
+tasto ok
+attendi 300
+schermo dimenticati
+ble-stato
+eventi
+# il telefono crede ancora di avere un legame, ma il Polpo non lo conosce più: fuori dalla finestra, scollegato
+ble-collega abbinato
+attendi 200
+ble-stato
+# la finestra di abbinamento scade dopo 60 s
+tasto ok
+tasto su
+tasto ok
+attendi 300
+attendi 61000
+schermo abbina-scaduto
+ble-collega
+attendi 200
+ble-stato
+tasto indietro
+stato {TMP}/ble.bin
+---
+# dopo il riavvio l'impostazione è rimasta: il Link via Bluetooth riparte da solo
+carica {TMP}/ble.bin
+attendi 500
+eventi
+# spento di nuovo: niente annunci, nessun collegamento
+tasto ok
+ripeti 10 tasto giu
+tasto ok
+ripeti 5 tasto giu
+tasto ok
+attendi 200
+schermo impostazioni-bluetooth-spento
+ble-collega
+eventi

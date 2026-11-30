@@ -20,6 +20,7 @@ void load() {
     g.layout = static_cast<polpo::KbLayout>(prefs.getUChar("layout", 1));
     g.ir_repeats = prefs.getUChar("irrep", 1);
     g.rf_repeats = prefs.getUChar("rfrep", 8);
+    g.ble_link = prefs.getBool("blelink", false);
     g.xp = prefs.getUInt("xp", 0);
     g.boots = prefs.getUInt("boots", 0);
     prefs.end();
@@ -36,6 +37,7 @@ void save() {
     prefs.putUChar("layout", static_cast<uint8_t>(g.layout));
     prefs.putUChar("irrep", g.ir_repeats);
     prefs.putUChar("rfrep", g.rf_repeats);
+    prefs.putBool("blelink", g.ble_link);
     prefs.putUInt("xp", g.xp);
     prefs.putUInt("boots", g.boots);
     prefs.end();

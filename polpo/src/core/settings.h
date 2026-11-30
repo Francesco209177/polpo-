@@ -11,6 +11,7 @@ struct Settings {
     polpo::KbLayout layout = polpo::KbLayout::IT;
     uint8_t ir_repeats = 1;  // invii per pressione (1..5)
     uint8_t rf_repeats = 8;  // ripetizioni di un codice 433 MHz (3..20)
+    bool ble_link = false;   // Polpo Link via Bluetooth (spento di serie)
     uint32_t xp = 0;         // esperienza della mascotte
     uint32_t boots = 0;
 };

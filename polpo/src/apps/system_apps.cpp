@@ -10,9 +10,11 @@
 #include "core/sound.h"
 #include "core/storage.h"
 #include "core/widgets.h"
+#include "hal/ble.h"
 #include "hal/grove.h"
 #include "hal/ir.h"
 #include "hal/rf433.h"
+#include "link/link.h"
 #include "polpo/ir/ir_codec.h"
 
 #ifndef POLPO_VERSION
@@ -77,6 +79,32 @@ private:
                              settings::save();
                              rebuild();
                          }});
+        // Polpo Link via Bluetooth: spento di serie; abbinamento e legami si vedono solo quando è acceso.
+        items.push_back({"Polpo via Bluetooth", s.ble_link ? "acceso" : "spento", [this] {
+                             auto& st = settings::get();
+                             st.ble_link = !st.ble_link;
+                             const bool ok = pclink::set_ble(st.ble_link);
+                             if (!ok) st.ble_link = false;
+                             settings::save();
+                             rebuild();
+                             if (!ok) show_error("Bluetooth non disponibile.");
+                         }});
+        if (s.ble_link) {
+            items.push_back({"Abbina un dispositivo", "", [] { pclink::open_ble_pairing(); }});
+            const int n = ble::bonds();
+            items.push_back({"Dimentica gli abbinati", n >= 0 ? std::to_string(n) : "", [this] {
+                                 ask_confirm("Dimentica gli abbinati",
+                                             "Cancellare tutti i dispositivi abbinati al Polpo (anche il telecomando)? "
+                                             "Per usarli andranno abbinati un'altra volta.",
+                                             [this](bool yes) {
+                                                 if (!yes) return;
+                                                 const bool ok = pclink::forget_ble_devices();
+                                                 rebuild();
+                                                 if (ok) show_message("Bluetooth", "Nessun dispositivo abbinato.", ui::kOk);
+                                                 else show_error("Non sono riuscito a cancellare gli abbinamenti.");
+                                             });
+                             }});
+        }
         items.push_back({"Ricrea cartelle SD", "", [] {
                              if (!storage::ok() && !storage::retry()) return show_error("microSD non trovata.");
                              storage::ensure_layout();
@@ -123,6 +151,7 @@ class DiagScreen : public MenuScreen {
 public:
     DiagScreen() : MenuScreen("Diagnostica") {
         set_items({
+            {"Prova sul vero", "guidata", [] { open_prova_app(); }},
             {"Tastiera", "", [] { open_key_test(); }},
             {"microSD: scrivi e rileggi", "", [] { sd_test(); }},
             {"Scansione I2C (Grove)", "", [] { i2c_test(); }},

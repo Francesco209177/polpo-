@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "apps/script_runner.h"
+#include "hal/ble_finto.h"
 #include "mondo.h"
 #include "nucleo.h"
 
@@ -177,6 +178,29 @@ const char* sim_evento(void) { return sim::prossimo_evento(evento_corrente) ? ev
 
 void sim_seriale_scrivi(const uint8_t* dati, size_t n) { sim::seriale_verso_firmware(dati, n); }
 size_t sim_seriale_leggi(uint8_t* dati, size_t max) { return sim::seriale_dal_firmware(dati, max); }
+
+const char* sim_ble_collega(int abbinato) {
+    prepara();
+    risposta = sim::ble_collega(abbinato != 0);
+    return risposta.c_str();
+}
+const char* sim_ble_abbina(uint32_t codice) {
+    prepara();
+    risposta = sim::ble_abbina(codice);
+    return risposta.c_str();
+}
+const char* sim_ble_scollega(void) {
+    prepara();
+    risposta = sim::ble_scollega();
+    return risposta.c_str();
+}
+const char* sim_ble_stato(void) {
+    prepara();
+    risposta = sim::ble_stato();
+    return risposta.c_str();
+}
+int sim_ble_scrivi(const uint8_t* dati, size_t n) { return sim::ble_scrivi(dati, n); }
+size_t sim_ble_leggi(uint8_t* dati, size_t max) { return sim::ble_leggi(dati, max); }
 
 const uint8_t* sim_stato_esporta(size_t* n) {
     stato = sim::stato_esporta();

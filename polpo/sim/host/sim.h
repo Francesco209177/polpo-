@@ -51,6 +51,25 @@ const char* sim_script(const char* json);
 void sim_seriale_scrivi(const uint8_t* dati, size_t n);
 size_t sim_seriale_leggi(uint8_t* dati, size_t max);
 
+/* Polpo Link via Bluetooth, con un telefono finto dall'altra parte (nessun segnale vero). Il Link va acceso sul
+ * Polpo (Impostazioni › Polpo via Bluetooth); l'abbinamento chiede il codice di 6 cifre che il Polpo mostra solo
+ * mentre è aperta «Abbina un dispositivo» (arriva anche come evento ble.codice; nel simulatore la sequenza dei codici
+ * è sempre la stessa). Risposte JSON, valide fino alla chiamata successiva.
+ *   sim_ble_collega(abbinato)  il telefono si collega; abbinato=1 se crede di avere già un legame con il Polpo
+ *   sim_ble_abbina(codice)     il telefono scrive il codice; un codice sbagliato fa fallire l'abbinamento
+ *   sim_ble_scollega()         il telefono chiude il collegamento (per il Polpo è come un Bluetooth caduto)
+ *   sim_ble_stato()            acceso, collegato, cifrato, legame, mtu e, dall'ultima chiamata, quante scritture e
+ *                              notifiche sono passate e il pezzo più lungo
+ * sim_ble_scrivi manda byte al Polpo in pezzi di MTU - 3 byte (una scrittura con risposta ciascuno) e restituisce
+ * quanti pezzi, oppure -1 se il collegamento non è abbinato; sim_ble_leggi restituisce i byte arrivati con le
+ * notifiche, riuniti. */
+const char* sim_ble_collega(int abbinato);
+const char* sim_ble_abbina(uint32_t codice);
+const char* sim_ble_scollega(void);
+const char* sim_ble_stato(void);
+int sim_ble_scrivi(const uint8_t* dati, size_t n);
+size_t sim_ble_leggi(uint8_t* dati, size_t max);
+
 /* Stato permanente (microSD e impostazioni) da salvare fuori dal simulatore. */
 const uint8_t* sim_stato_esporta(size_t* n);
 int sim_stato_importa(const uint8_t* dati, size_t n);

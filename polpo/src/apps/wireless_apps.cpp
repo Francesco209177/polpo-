@@ -341,7 +341,14 @@ private:
 void open_ble_app() {
     std::vector<MenuItem> items = {
         {"Scansione dispositivi", "", [] { open<BleScanScreen>(); }},
-        {"Telecomando multimediale", "HID", [] { open<MediaRemoteScreen>(); }},
+        {"Telecomando multimediale", "HID", [] {
+             // Il telecomando e il Link via Bluetooth usano la stessa radio in modi diversi: uno alla volta.
+             if (settings::get().ble_link || ble::link_active())
+                 return show_message("Telecomando", "Il telecomando non si può usare mentre \"Polpo via Bluetooth\" è "
+                                                    "acceso. Spegnilo prima in Impostazioni.",
+                                     ui::kWarn);
+             open<MediaRemoteScreen>();
+         }},
         {"Cosa fa", "", [] {
              show_message("Bluetooth",
                           "La scansione ascolta gli annunci Bluetooth LE dei dispositivi vicini (nome, potenza, "

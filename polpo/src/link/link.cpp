@@ -22,8 +22,10 @@
 #include "hal/ir.h"
 #include "hal/nfc.h"
 #include "hal/rf433.h"
+#include "link/porta.h"
 #include "polpo/ir/ir_codec.h"
 #include "polpo/ir/ir_file.h"
+#include "polpo/link/canali.h"
 #include "polpo/link/link_proto.h"
 #include "polpo/nfc/ndef.h"
 #include "polpo/nfc/type2.h"
@@ -34,6 +36,7 @@
 #define POLPO_VERSION "dev"
 #endif
 
+using polpo::link::Channel;
 using polpo::link::make_error;
 using polpo::link::make_ok;
 
@@ -42,8 +45,16 @@ namespace {
 
 // ---------------- stato ----------------
 
-polpo::link::LineFramer framer;
-bool session = false;
+// Ogni canale ha le sue righe; la sessione è una sola e appartiene al canale che l'ha aperta.
+struct Input {
+    Port* port;
+    polpo::link::LineFramer framer;
+    uint32_t connection = 0;
+};
+Input inputs[] = {{&usb_port(), {}, 0}, {&ble_port(), {}, 0}};
+polpo::link::Session session;
+uint32_t session_connection = 0;  // il collegamento del canale della sessione (il Bluetooth può cadere e tornare)
+Port* reply_to = &usb_port();     // dove va la risposta della richiesta in corso
 std::string client_name;
 uint32_t last_rx_ms = 0;
 uint32_t commands_done = 0;
@@ -56,6 +67,7 @@ uint32_t last_code_ms = 0;
 struct Pending {
     enum Kind { None, Confirm, Wifi, Ble, NfcWrite } kind = None;
     uint32_t id = 0;
+    Port* port = nullptr;  // chi aspetta la risposta
     uint32_t deadline = 0;
     std::vector<uint8_t> tlv;
     std::string what;
@@ -64,26 +76,39 @@ Pending pending;
 
 bool busy() { return pending.kind != Pending::None; }
 
+Port& port_of(Channel c) { return c == Channel::Ble ? ble_port() : usb_port(); }
+bool alive(Port* p, uint32_t connection) { return p && p->connected() && p->connection() == connection; }
+
+// Le risposte tornano sul canale che ha fatto la richiesta; gli eventi vanno su quello della sessione.
 void send_line(const std::string& line) {
-    Serial.write(reinterpret_cast<const uint8_t*>(line.data()), line.size());
-    Serial.write('\n');
+    if (reply_to) reply_to->write_line(line);
 }
 
 void reply_ok(uint32_t id, JsonDocument& data) { send_line(make_ok(id, data)); }
 void reply_ok(uint32_t id) { send_line(make_ok(id)); }
 void reply_err(uint32_t id, const char* code, const char* msg) { send_line(make_error(id, code, msg)); }
-void emit(const char* ev, JsonDocument& data) { send_line(polpo::link::make_event(ev, data)); }
+void emit(const char* ev, JsonDocument& data) {
+    if (session.active()) port_of(session.owner()).write_line(polpo::link::make_event(ev, data));
+}
 
 // ---------------- schermate ----------------
 
-// Conferma con scadenza: dopo 20 s senza risposta vale "No".
+// Conferma con scadenza: dopo 20 s senza risposta vale "No". Vale "No" anche se il canale che chiede cade
+// (Bluetooth scollegato) o se la schermata viene chiusa da fuori (fine della sessione).
 class LinkConfirmScreen : public Screen {
 public:
-    LinkConfirmScreen(std::string title, std::string body, std::function<void(bool)> done)
-        : title_(std::move(title)), body_(std::move(body)), done_(std::move(done)), deadline_(millis() + 20000) {}
+    LinkConfirmScreen(std::string title, std::string body, std::function<bool()> still_there,
+                      std::function<void(bool)> done)
+        : title_(std::move(title)), body_(std::move(body)), still_there_(std::move(still_there)), done_(std::move(done)),
+          deadline_(millis() + 20000) {}
     uint32_t redraw_interval_ms() const override { return 500; }
     void tick(uint32_t now) override {
-        if (!answered_ && static_cast<int32_t>(now - deadline_) >= 0) finish(false);
+        if (!answered_ && (static_cast<int32_t>(now - deadline_) >= 0 || !still_there_())) finish(false);
+    }
+    void on_exit() override {
+        if (answered_) return;
+        answered_ = true;
+        if (done_) done_(false);
     }
     void on_event(const InputEvent& ev) override {
         if (ev.key == Key::Left || ev.key == Key::Right || ev.key == Key::Tab) choice_ = !choice_;
@@ -113,6 +138,7 @@ private:
         if (cb) cb(yes);
     }
     std::string title_, body_;
+    std::function<bool()> still_there_;
     std::function<void(bool)> done_;
     uint32_t deadline_;
     bool choice_ = false, answered_ = false;
@@ -128,7 +154,8 @@ public:
         if (ev.key == Key::Back || ev.key == Key::Backspace) nav.pop();
     }
     void draw() override {
-        ui::header("Collegato al PC", ui::kAccent2);
+        const bool ble = session.owner() == Channel::Ble;
+        ui::header(ble ? "Collegato via Bluetooth" : "Collegato al PC", ui::kAccent2);
         ui::text(6, ui::kContentY + 4, client_name.empty() ? "Polpo Studio" : client_name, ui::kAccent2);
         ui::text(6, ui::kContentY + 22, "Comandi eseguiti: " + std::to_string(commands_done), ui::kFg);
         ui::text(6, ui::kContentY + 38, "Ultimo: " + last_cmd, ui::kDim);
@@ -136,23 +163,42 @@ public:
                  activity.empty() ? ui::kDim : ui::kAccent);
         ui::wrap(6, ui::kContentY + 76, ui::kW - 12, "Le operazioni che trasmettono o scrivono chiedono sempre conferma qui.",
                  ui::kDim, 13, 2);
-        ui::footer("` scollega il PC");
+        ui::footer(ble ? "` scollega" : "` scollega il PC");
     }
 };
 
 void end_session_from_pc() {
-    if (!session) return;
+    if (!session.active()) return;
     nav.pop_to_root();  // la schermata del collegamento chiama on_link_screen_closed()
 }
 
+// Il canale della sessione è caduto (Bluetooth scollegato): finisce come con bye, ma l'evento link.closed non ha
+// più dove andare. Le conferme aperte valgono "No".
+void end_session_lost() {
+    Port* lost = &port_of(session.owner());
+    session.close();
+    stop_all_hardware();
+    if (pending.kind != Pending::None && pending.kind != Pending::Confirm && pending.port == lost) {
+        pending.kind = Pending::None;  // la scansione o la scrittura NFC in corso non ha più a chi rispondere
+        activity.clear();
+    }
+    nav.pop_to_root();  // chiude la schermata del collegamento e ciò che il PC aveva aperto (script compresi)
+}
+
 void ask(const std::string& title, const std::string& body, uint32_t id, std::function<void(bool)> then) {
+    Port* port = reply_to;
+    const uint32_t connection = port->connection();
     pending.kind = Pending::Confirm;
     pending.id = id;
+    pending.port = port;
     sound::ok();
-    nav.push(std::unique_ptr<Screen>(new LinkConfirmScreen(title, body, [then](bool yes) {
-        pending.kind = Pending::None;
-        then(yes);
-    })));
+    nav.push(std::unique_ptr<Screen>(new LinkConfirmScreen(
+        title, body, [port, connection] { return alive(port, connection); },
+        [then, port](bool yes) {
+            pending.kind = Pending::None;
+            reply_to = port;
+            then(yes);
+        })));
 }
 
 // ---------------- informazioni ----------------
@@ -192,6 +238,7 @@ void fill_info(JsonDocument& d) {
     b["limit_ms"] = rf433::budget_limit_ms();
     d["level"] = settings::level();
     d["layout"] = polpo::layout_name(settings::get().layout);
+    d["via"] = reply_to ? reply_to->name() : "usb";  // il canale di chi chiede: "usb" o "ble"
 }
 
 // ---------------- file ----------------
@@ -499,6 +546,7 @@ void cmd_nfc_write_ndef(uint32_t id, JsonObjectConst a) {
         if (!nfc::begin()) return reply_err(id, "no_hardware", "modulo RFID2 non trovato sulla porta Grove");
         pending.kind = Pending::NfcWrite;
         pending.id = id;
+        pending.port = reply_to;
         pending.tlv = tlv;
         pending.deadline = millis() + 15000;
         activity = "Appoggia il tag sul modulo RFID2";
@@ -578,7 +626,7 @@ bool check_script_path(uint32_t id, JsonObjectConst a, std::string& path) {
 void on_script_event(const char* event, const std::string& text, uint16_t line) {
     static uint32_t window_start = 0;
     static uint16_t in_window = 0, dropped = 0;
-    if (!session) return;
+    if (!session.active()) return;
     JsonDocument d;
     if (std::strcmp(event, "print") == 0) {
         const uint32_t now = millis();
@@ -694,15 +742,20 @@ void handle(polpo::link::Request& r) {
     ++commands_done;
     if (c == "hello") {
         client_name = a["client"] | "Polpo Studio";
-        if (session) {
+        if (session.active()) {  // già collegato da questo canale (dall'altro: busy, vedi canali.h)
             JsonDocument d;
             fill_info(d);
             return reply_ok(id, d);
         }
-        ask("Collegare al PC?", "\"" + client_name + "\" chiede di controllare il Polpo via USB. Accetti?", id,
-            [id](bool yes) {
+        Port* port = reply_to;
+        const bool ble = port->channel() == Channel::Ble;
+        ask(ble ? "Collegare via Bluetooth?" : "Collegare al PC?",
+            "\"" + client_name + "\" chiede di controllare il Polpo " + (ble ? "via Bluetooth" : "via USB") + ". Accetti?", id,
+            [id, port](bool yes) {
                 if (!yes) return reply_err(id, "denied", "collegamento rifiutato sul Polpo");
-                session = true;
+                if (!port->connected()) return;  // il Bluetooth è caduto mentre si decideva
+                session.open(port->channel());
+                session_connection = port->connection();
                 last_rx_ms = millis();
                 settings::add_xp(1);
                 nav.pop_to_root();  // chiude le app aperte: liberano la porta Grove
@@ -794,6 +847,7 @@ void handle(polpo::link::Request& r) {
         if (WiFi.scanNetworks(true, true) != WIFI_SCAN_RUNNING) return reply_err(id, "io_error", "scansione non avviata");
         pending.kind = Pending::Wifi;
         pending.id = id;
+        pending.port = reply_to;
         activity = "Scansione Wi-Fi";
         return;
     }
@@ -803,6 +857,7 @@ void handle(polpo::link::Request& r) {
         if (!ble::scan_start(ms)) return reply_err(id, "io_error", "Bluetooth non disponibile");
         pending.kind = Pending::Ble;
         pending.id = id;
+        pending.port = reply_to;
         activity = "Scansione Bluetooth";
         return;
     }
@@ -884,31 +939,56 @@ void begin() {
     script_runner::set_listener(script_runner::kLinkListener, on_script_event);
     Serial.setRxBufferSize(4096);
     Serial.setTxTimeoutMs(20);  // senza PC in ascolto non si blocca l'interfaccia
+    if (settings::get().ble_link) ble_start();  // se non parte resta spento: le Impostazioni lo diranno
 }
 
-bool session_active() { return session; }
+bool set_ble(bool on) {
+    if (!on) {
+        ble_stop();  // una sessione via Bluetooth finisce al giro dopo, come se il collegamento fosse caduto
+        return true;
+    }
+    return ble_start();
+}
+
+bool forget_ble_devices() {
+    const bool ok = ble::forget_bonds();
+    ble::link_disconnect();  // chi è collegato adesso ha appena perso il legame
+    return ok;
+}
+
+bool session_active() { return session.active(); }
 
 void on_link_screen_closed() {
-    if (!session) return;
-    session = false;
+    if (!session.active()) return;
+    Port& p = port_of(session.owner());
+    session.close();
     stop_all_hardware();
     JsonDocument d;
     d["reason"] = "closed_on_device";
-    emit("link.closed", d);
+    p.write_line(polpo::link::make_event("link.closed", d));
 }
 
 void poll(uint32_t now) {
-    int budget = 512;  // byte letti per giro: l'interfaccia resta reattiva
-    while (Serial.available() && budget-- > 0) {
-        const int ch = Serial.read();
-        if (ch < 0) break;
-        const auto res = framer.feed(static_cast<char>(ch));
-        if (res == polpo::link::LineFramer::Result::Overflow) {
-            send_line(make_error(0, "line_too_long", "riga oltre 2048 byte"));
-        } else if (res == polpo::link::LineFramer::Result::Line) {
-            last_rx_ms = now;
+    for (Input& in : inputs) {
+        in.port->poll(now);
+        if (in.port->connection() != in.connection) {  // un nuovo collegamento comincia da una riga vuota
+            in.connection = in.port->connection();
+            in.framer = polpo::link::LineFramer();
+        }
+        uint8_t buf[512];  // byte letti per giro e per canale: l'interfaccia resta reattiva
+        const size_t n = in.port->read(buf, sizeof buf);
+        for (size_t i = 0; i < n; ++i) {
+            const auto res = in.framer.feed(static_cast<char>(buf[i]));
+            if (res == polpo::link::LineFramer::Result::None) continue;
+            reply_to = in.port;
+            if (res == polpo::link::LineFramer::Result::Overflow) {
+                send_line(make_error(0, "line_too_long", "riga oltre 2048 byte"));
+                continue;
+            }
+            const Channel from = in.port->channel();
+            if (session.owned_by(from)) last_rx_ms = now;  // conta solo il canale della sessione
             polpo::link::Request r;
-            const std::string pre = polpo::link::preprocess(framer.take(), session, busy(), r);
+            const std::string pre = session.preprocess(in.framer.take(), from, busy(), r);
             if (!pre.empty()) {
                 send_line(pre);
             } else {
@@ -916,13 +996,16 @@ void poll(uint32_t now) {
             }
         }
     }
+    // Il Bluetooth della sessione è caduto (o è un altro collegamento): la sessione finisce.
+    if (session.active() && !alive(&port_of(session.owner()), session_connection)) end_session_lost();
+    if (pending.kind != Pending::None) reply_to = pending.port;
     switch (pending.kind) {
         case Pending::Wifi: finish_wifi(); break;
         case Pending::Ble: finish_ble(); break;
         case Pending::NfcWrite: finish_nfc_write(); break;
         default: break;
     }
-    if (session) {
+    if (session.active()) {
         poll_events(now);
         // Polpo Studio invia un ping ogni 10 s: dopo 2 minuti di silenzio il collegamento si chiude.
         if (now - last_rx_ms > 120000 && !busy()) end_session_from_pc();

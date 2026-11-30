@@ -39,6 +39,7 @@ export function postoDelTasto(nome) {
 export async function creaPolpo(modulo, { suTesto = () => {} } = {}) {
   let mem;
   const dec = new TextDecoder(), enc = new TextEncoder();
+  const decBle = new TextDecoder();  // un decodificatore suo: un carattere spezzato tra due notifiche resta in attesa
   const wasi = {
     fd_write(fd, iov, n, scritti) {
       const dv = new DataView(mem.buffer);
@@ -111,6 +112,30 @@ export async function creaPolpo(modulo, { suTesto = () => {} } = {}) {
       const p = x.sim_alloca(4096);
       try {
         for (let n; (n = x.sim_seriale_leggi(p, 4096)) > 0; ) testo += dec.decode(new Uint8Array(mem.buffer, p, n), { stream: true });
+      } finally { x.sim_libera(p); }
+      return testo;
+    },
+    /**
+     * Polpo Link via Bluetooth, con un telefono finto dall'altra parte (vedi polpo/sim/host/sim.h). Il Link va acceso sul
+     * Polpo (Impostazioni › Polpo via Bluetooth); il codice di 6 cifre si vede solo con «Abbina un dispositivo» aperta.
+     * Le funzioni restituiscono la risposta come oggetto; quelle che finiscono in «Testo», come testo JSON.
+     */
+    bleCollega(abbinato = false) { return JSON.parse(this.bleCollegaTesto(abbinato)); },
+    bleCollegaTesto: (abbinato = false) => leggiTesto(x.sim_ble_collega(abbinato ? 1 : 0)),
+    bleAbbina(codice) { return JSON.parse(this.bleAbbinaTesto(codice)); },
+    bleAbbinaTesto: (codice) => leggiTesto(x.sim_ble_abbina(Number(codice) >>> 0)),
+    bleScollega() { return JSON.parse(this.bleScollegaTesto()); },
+    bleScollegaTesto: () => leggiTesto(x.sim_ble_scollega()),
+    bleStato() { return JSON.parse(this.bleStatoTesto()); },
+    bleStatoTesto: () => leggiTesto(x.sim_ble_stato()),
+    /** Byte (o testo) verso il Polpo, a pezzi di MTU − 3 byte: restituisce quanti pezzi, oppure -1 se il collegamento non è abbinato. */
+    bleScrivi: (dati) => conDati(typeof dati === "string" ? enc.encode(dati) : dati, (p, n) => x.sim_ble_scrivi(p, n)),
+    /** Il testo arrivato al telefono finto con le notifiche (i pezzi già riuniti). */
+    bleLeggi() {
+      let testo = "";
+      const p = x.sim_alloca(4096);
+      try {
+        for (let n; (n = x.sim_ble_leggi(p, 4096)) > 0; ) testo += decBle.decode(new Uint8Array(mem.buffer, p, n), { stream: true });
       } finally { x.sim_libera(p); }
       return testo;
     },
