@@ -22,20 +22,30 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class AppTest {
 
-    private fun js(scenario: ActivityScenario<MainActivity>, codice: String): String {
+    // Il risultato di `codice`, oppure null se la pagina non risponde entro `secondi` (per esempio mentre il
+    // telefono emulato compila il firmware in WebAssembly, che tiene occupata la pagina per molti secondi).
+    private fun jsOppureNull(scenario: ActivityScenario<MainActivity>, codice: String, secondi: Long = 10): String? {
         val risultato = AtomicReference<String>()
         val fatto = CountDownLatch(1)
         scenario.onActivity { a ->
             a.webView.evaluateJavascript(codice) { risultato.set(it); fatto.countDown() }
         }
-        assertTrue("JavaScript senza risposta: $codice", fatto.await(10, TimeUnit.SECONDS))
-        return risultato.get()
+        return if (fatto.await(secondi, TimeUnit.SECONDS)) risultato.get() else null
     }
 
+    private fun js(scenario: ActivityScenario<MainActivity>, codice: String): String {
+        val r = jsOppureNull(scenario, codice)
+        assertTrue("JavaScript senza risposta: $codice", r != null)
+        return r!!
+    }
+
+    // Aspetta che `condizione` sia vera: una pagina momentaneamente occupata non è un errore, conta il tempo totale.
     private fun aspetta(scenario: ActivityScenario<MainActivity>, condizione: String, secondi: Int = 60) {
         val fine = System.currentTimeMillis() + secondi * 1000L
         while (System.currentTimeMillis() < fine) {
-            if (js(scenario, "(function(){try{return !!($condizione)}catch(e){return false}})()") == "true") return
+            val resto = (fine - System.currentTimeMillis()) / 1000
+            val r = jsOppureNull(scenario, "(function(){try{return !!($condizione)}catch(e){return false}})()", maxOf(1L, minOf(10L, resto)))
+            if (r == "true") return
             Thread.sleep(250)
         }
         fail("non succede entro $secondi s: $condizione — pagina: " + js(scenario, "location.href + ' ' + document.title"))
