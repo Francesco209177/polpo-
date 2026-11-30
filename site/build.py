@@ -54,11 +54,12 @@ NAV = [
 # (file Markdown, nome della pagina, titolo breve, descrizione per l'elenco)
 DOCS = [
     ("polpo/docs/MANUALE.md", "manuale-polpo", "Manuale del Polpo", "Installazione, tasti, tutte le app del firmware, microSD, problemi frequenti."),
+    ("polpo/docs/PROVA_SUL_VERO.md", "prova-sul-vero", "Prova sul vero", "Come provare il Polpo su un Cardputer vero in tre minuti e mandare il rapporto al progetto."),
     ("polpo/docs/POLPOSCRIPT.md", "polposcript", "PolpoScript", "Il linguaggio in italiano per le mini-app: regole, esempi, tutte le funzioni pronte, limiti."),
     ("studio/docs/MANUALE_STUDIO.md", "manuale-studio", "Manuale di Polpo Studio", "Installare il programma, collegare il Polpo, i moduli, la modalità laboratorio."),
     ("studio/docs/SICUREZZA.md", "sicurezza", "Sicurezza", "Cassaforte cifrata, PIN, registro attività, backup, cosa è escluso per scelta."),
     ("studio/docs/HARDWARE_ESTERNO.md", "hardware-esterno", "Hardware esterno", "Moduli Grove, lettori per PC, driver delle schede, permessi su Linux."),
-    ("studio/docs/PROTOCOLLO_POLPO_LINK.md", "protocollo-polpo-link", "Protocollo Polpo Link", "Come si parlano Polpo e PC via USB: messaggi, comandi, errori."),
+    ("studio/docs/PROTOCOLLO_POLPO_LINK.md", "protocollo-polpo-link", "Protocollo Polpo Link", "Come si parlano Polpo e PC via USB e via Bluetooth: messaggi, comandi, errori."),
     ("studio/docs/ARCHITETTURA.md", "architettura", "Architettura di Polpo Studio", "Com'è organizzato il codice e come viene verificato."),
     ("studio/bridge/LEGGIMI.md", "polpo-bridge", "Polpo Bridge", "Lo sketch per Arduino ed ESP32: come caricarlo e collegare un lettore iButton."),
     ("site/docs/PROTOCOLLO_ONDE.md", "protocollo-onde", "Protocollo di Polpo Onde", "Come viaggiano i messaggi nel suono: note, tempi, preambolo, correzione degli errori, vettori di prova."),

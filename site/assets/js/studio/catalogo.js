@@ -34,7 +34,7 @@ const MODULI_POLPO = ["ir_tx", "ir_unit", "rf433", "rfid2", "wifi", "ble", "usb_
  * niente viene finto.
  */
 export const NELL_APP = new Set([
-  "polpo.info", "polpo.diag", "polpo.sd_backup", "polpo.wifi_scan", "polpo.ble_scan", "polpo.firmware",
+  "polpo.info", "polpo.diag", "polpo.sd_backup", "polpo.wifi_scan", "polpo.ble_scan", "polpo.firmware", "polpo.prova",
   "radio.bands", "radio.rx", "radio.raw", "radio.analysis", "radio.archive", "radio.tx", "radio.editor", "radio.report",
   "nfc.detect", "nfc.read", "nfc.analysis", "nfc.ndef", "nfc.archive", "nfc.write",
   "ble.scan", "ble.gatt", "ble.rw", "ble.connect", "ble.authorized",
@@ -102,8 +102,9 @@ const MOTIVO_SOLO_PC = "Solo nel programma per PC: le app di terze parti sono pr
 const MOTIVO_PROSSIMA = "Non ancora nell'app per Android: è in Polpo Studio per PC e arriverà in una prossima versione dell'app.";
 
 /**
- * Presenza dell'hardware. `polpo`: null se non collegato, altrimenti {simulato, moduli} con i moduli come li riporta
- * `info` (available, missing, unverifiable, simulated). `dichiarati`: {id: true} per ciò che hai dichiarato.
+ * Presenza dell'hardware. `polpo`: null se non collegato, altrimenti {simulato, via, moduli} con i moduli come li riporta
+ * `info` (available, missing, unverifiable, simulated) e `via` "usb" o "bluetooth". `dichiarati`: {id: true} per ciò
+ * che hai dichiarato.
  */
 export function presenze({ polpo = null, dichiarati = {}, catalogo, telefono = null, serialeUsb = false, bridge = null }) {
   const st = {};
@@ -120,7 +121,7 @@ export function presenze({ polpo = null, dichiarati = {}, catalogo, telefono = n
   } else {
     st.polpo = polpo.simulato
       ? { presenza: PRESENZA.SIMULATO, dettaglio: "Polpo virtuale" }
-      : { presenza: PRESENZA.RILEVATO, dettaglio: "collegato via USB" };
+      : { presenza: PRESENZA.RILEVATO, dettaglio: polpo.via === "bluetooth" ? "collegato via Bluetooth" : "collegato via USB" };
     for (const m of MODULI_POLPO) {
       const v = (polpo.moduli || {})[m] ?? "missing";
       const id = "polpo." + m;

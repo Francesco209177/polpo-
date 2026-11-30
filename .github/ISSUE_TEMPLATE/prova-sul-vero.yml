@@ -1,0 +1,50 @@
+name: Prova sul vero
+description: Hai provato il Polpo su un Cardputer vero? Racconta com'è andata (anche se va tutto bene).
+title: "Prova sul vero: "
+labels: ["prova sul vero"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie! Il firmware non è mai stato provato su un Cardputer vero: ogni rapporto aiuta ad arrivare alla 1.0.
+        Come fare la prova: `polpo/docs/PROVA_SUL_VERO.md` (sul Polpo: Menu › Diagnostica › Prova sul vero).
+  - type: dropdown
+    id: scheda
+    attributes:
+      label: Scheda
+      options:
+        - Cardputer (primo modello o v1.1)
+        - Cardputer-Adv
+        - Altro (scrivilo nelle note)
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Versione del firmware
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: textarea
+    id: rapporto
+    attributes:
+      label: Rapporto della prova guidata
+      description: In Polpo Studio, modulo Polpo › Prova sul vero › «Copia il testo», poi incolla qui.
+      placeholder: "### Prova sul vero ..."
+  - type: checkboxes
+    id: altre
+    attributes:
+      label: Altre prove fatte a mano (solo quelle che hanno funzionato)
+      options:
+        - label: Polpo Studio via cavo USB
+        - label: Polpo via Bluetooth (telefono o PC)
+        - label: Telecomando infrarossi del mio televisore
+        - label: Radio 433 MHz con i moduli RF433
+        - label: NFC con il modulo RFID2
+        - label: Tastiera USB su un mio computer
+        - label: PolpoScript
+  - type: textarea
+    id: note
+    attributes:
+      label: Note
+      description: Cosa non è andato, messaggi d'errore, foto dello schermo.

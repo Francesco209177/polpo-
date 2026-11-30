@@ -61,6 +61,9 @@ MODULES: tuple[ModuleSpec, ...] = (
               "Installa il firmware incluso (con impronta SHA-256 fissa) senza cancellare le impostazioni.",
               "Installs the bundled firmware (fixed SHA-256) without erasing settings.",
               R("polpo", "pc.serial", experimental=True), needs_lab=True),
+            C("polpo.prova", "Rapporto della prova sul vero", "Real-hardware test report",
+              "Apre il rapporto della prova guidata del Polpo e prepara il testo per segnalarlo al progetto.",
+              "Opens the Polpo's guided test report and prepares the text to report it to the project."),
         ),
     ),
     ModuleSpec(

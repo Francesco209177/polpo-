@@ -33,6 +33,13 @@ jobs:
           if grep -rnE "Serial\.(print|println|printf|write)\b" polpo/src | grep -v "^polpo/src/link/"; then
             echo "Codice fuori da src/link scrive su Serial: disturberebbe Polpo Link"; exit 1
           fi
+      # Il Polpo ascolta il Wi-Fi ma non trasmette trame Wi-Fi fatte a mano: niente deauth, beacon finti o reti
+      # gemelle. La funzione per farlo non deve comparire nel firmware.
+      - name: Nessuna trasmissione di trame Wi-Fi
+        run: |
+          if grep -rnE "esp_wifi_80211_tx|esp_wifi_set_promiscuous_tx" polpo/src polpo/lib; then
+            echo "Il firmware non deve trasmettere trame Wi-Fi fatte a mano"; exit 1
+          fi
       # Gli script non possono trasmettere né scrivere come una tastiera: il codice che li esegue non deve
       # nemmeno includere i moduli che lo fanno.
       - name: PolpoScript, cosa può toccare uno script
@@ -40,6 +47,15 @@ jobs:
       - name: Compilazione del firmware
         working-directory: polpo
         run: pio run -e cardputer
+      # Il firmware deve stare comodo nella partizione dell'applicazione (0x330000 byte, default_8MB.csv): oltre il
+      # 90% gli aggiornamenti futuri non ci starebbero più.
+      - name: Dimensione del firmware
+        working-directory: polpo
+        run: |
+          dim=$(stat -c %s .pio/build/cardputer/firmware.bin)
+          lim=$((0x330000))
+          echo "Firmware: $dim byte su $lim ($((dim * 100 / lim))%)"
+          if [ $((dim * 100)) -gt $((lim * 90)) ]; then echo "Il firmware supera il 90% della partizione"; exit 1; fi
       - name: PolpoScript, pila usata dal compilatore sul Cardputer (caso peggiore)
         run: python3 polpo/scripts/check_script.py --pila
       # Il firmware vero eseguito sul PC (polpo/sim): prove dell'interfaccia con controlli di memoria.
