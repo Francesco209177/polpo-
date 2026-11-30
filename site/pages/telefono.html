@@ -1,6 +1,6 @@
 <!--
 title: Polpo per Android: l'app per il telefono
-description: L'app Polpo per Android: Polpo Studio per comandare il Polpo con il cavo USB, l'NFC, il Bluetooth e l'infrarosso del telefono, il Polpo virtuale, il simulatore, PolpoScript, Polpo Onde e i manuali, senza Internet.
+description: L'app Polpo per Android: Polpo Studio per comandare il Polpo con il cavo USB o via Bluetooth, l'NFC, il Bluetooth e l'infrarosso del telefono, il Polpo virtuale, il simulatore, PolpoScript, Polpo Onde e i manuali, senza Internet.
 nav: telefono
 -->
 <section class="page-head">
@@ -20,7 +20,7 @@ nav: telefono
   <div class="container">
     <div class="notice">
       <h2>A che punto è</h2>
-      <p>Dalla versione 0.4 l'app contiene <strong>Polpo Studio</strong>: comanda il Polpo vero con un <strong>cavo USB OTG</strong>, oppure il Polpo virtuale. Dalla 0.5 usa anche <strong>il telefono da solo</strong>: il suo NFC, il suo Bluetooth, il suo infrarosso (se c'è) e, con il cavo OTG, lettori RFID 125 kHz, il Polpo Bridge, una console seriale e l'aggiornamento del firmware. Il Polpo via Bluetooth arriverà nella prossima versione. L'app è provata in automatico su un telefono Android emulato a ogni versione, <strong>non ancora su un telefono vero</strong> né con un Cardputer vero: se la provi, <a href="{{issues_url}}">dicci com'è andata</a>.</p>
+      <p>Dalla versione 0.4 l'app contiene <strong>Polpo Studio</strong>: comanda il Polpo vero con un <strong>cavo USB OTG</strong>, oppure il Polpo virtuale. Dalla 0.5 usa anche <strong>il telefono da solo</strong>: il suo NFC, il suo Bluetooth, il suo infrarosso (se c'è) e, con il cavo OTG, lettori RFID 125 kHz, il Polpo Bridge, una console seriale e l'aggiornamento del firmware. Dalla 0.6 il Polpo si comanda anche <strong>via Bluetooth</strong>, senza cavo. L'app è provata in automatico su un telefono Android emulato a ogni versione, <strong>non ancora su un telefono vero</strong> né con un Cardputer vero: se la provi, <a href="{{issues_url}}">dicci com'è andata</a>.</p>
     </div>
   </div>
 </section>
@@ -57,6 +57,10 @@ nav: telefono
         </ul>
       </div>
       <div class="card">
+        <h3>Il Polpo via Bluetooth <span class="badge exp">Sperimentale</span></h3>
+        <p>Dalla versione 0.6, senza cavo. Sul Polpo accendi <em>Impostazioni › Polpo via Bluetooth</em> (di serie è spento); la prima volta scegli <em>Abbina un dispositivo</em> e scrivi nel telefono il <strong>codice di 6 cifre</strong> che compare sullo schermo del Polpo. Poi ogni collegamento si accetta sul Polpo, come con il cavo. Un collegamento alla volta: o il cavo o il Bluetooth.</p>
+      </div>
+      <div class="card">
         <h3>Polpo virtuale <span class="badge sim">Simulato</span></h3>
         <p>Il firmware vero, eseguito nel telefono, collegato a Polpo Studio: stesse conferme sul suo schermo. Ciò che riceve è inventato e ciò che «trasmette» non esce dal telefono.</p>
       </div>
@@ -80,7 +84,6 @@ nav: telefono
     <h3 class="mt">Cosa non fa (ancora)</h3>
     <ul>
       <li><strong>La prima installazione del firmware</strong>: dal telefono si aggiorna un Polpo che ha già il firmware; per la prima volta è più semplice un computer con Chrome o Edge (<a href="../installa/">pagina Installa</a>).</li>
-      <li><strong>Il Polpo via Bluetooth</strong>: arriverà nella prossima versione. Per ora il Polpo si collega con il cavo.</li>
       <li>Il telefono <strong>non ha</strong> la radio a 433 MHz, il lettore RFID e la porta Grove del Polpo: quelle funzioni passano sempre dal Polpo vero, mai finte.</li>
       <li>Per scelta, mai: emulare o copiare carte e tessere altrui, disturbare o ingannare dispositivi Bluetooth, avviare script BadUSB dal telefono.</li>
     </ul>
@@ -105,7 +108,7 @@ nav: telefono
         <ul>
           <li><strong>Microfono</strong>: solo per Polpo Onde, chiesto la prima volta che premi <em>Ascolta</em>. Puoi dire di no: il resto funziona.</li>
           <li><strong>USB</strong>: quando colleghi il Polpo o un'altra scheda con il cavo, Android chiede se l'app può usarla. Senza il tuo sì l'app non la vede.</li>
-          <li><strong>Bluetooth</strong>: la prima volta che cerchi dispositivi Android chiede <em>Dispositivi nelle vicinanze</em> (da Android 12; l'app dichiara che non lo usa per sapere dove sei) oppure la <em>posizione</em> (fino ad Android 11, che la pretende per la ricerca Bluetooth). Le ricerche non si salvano.</li>
+          <li><strong>Bluetooth</strong>: la prima volta che cerchi dispositivi Android chiede <em>Dispositivi nelle vicinanze</em> (da Android 12; l'app dichiara che non lo usa per sapere dove sei) oppure la <em>posizione</em> (fino ad Android 11, che la pretende per la ricerca Bluetooth). Le ricerche non si salvano. Per il Polpo via Bluetooth Android chiede anche di abbinarlo, con il codice mostrato sul Polpo.</li>
           <li><strong>NFC e infrarossi</strong>: nessuna domanda; l'NFC legge solo con l'app aperta e solo quando premi il pulsante.</li>
           <li><strong>Nessun permesso Internet</strong>: l'app non può collegarsi a nessun server. I link a GitHub e al sito si aprono nel browser del telefono.</li>
           <li>Nessun account, nessuna pubblicità, nessun tracciamento. I dati restano nel telefono e non finiscono nei backup sul cloud.</li>

@@ -203,7 +203,10 @@ trasmettere danno gli stessi risultati.
   le direzioni. Trasmettere e scrivere richiedono la **modalità laboratorio**, con le stesse regole.
 - **Non nel telefono**: le app di terze parti (sono programmi Python), i lettori NFC PC/SC (c'è l'NFC del telefono),
   la programmazione di altre schede ESP32 e la sincronizzazione con la microSD. Nell'elenco delle funzioni sono
-  segnate «Non disponibile», con il motivo. Il Polpo via Bluetooth arriverà nella versione 0.6.
+  segnate «Non disponibile», con il motivo.
+- **Polpo via Bluetooth** (dalla 0.6, *Sperimentale*): nella barra di collegamento «Il Polpo vero, via Bluetooth».
+  La prima volta Android chiede il codice di 6 cifre mostrato sul Polpo (*Impostazioni › Polpo via Bluetooth ›
+  Abbina un dispositivo*); poi si accetta il collegamento sullo schermo del Polpo, come con il cavo.
 
 Il codice è in `site/assets/js/studio/` e `site/app/studio.html`; l'app in `android/` (vedi `android/LEGGIMI.md`).
 
