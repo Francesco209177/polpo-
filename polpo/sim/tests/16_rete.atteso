@@ -73,7 +73,7 @@ evento {"tipo":"suono","hz":2400,"ms":12}
 evento {"tipo":"rete.dns","nome":"nessuno.esempio.it"}
 evento {"tipo":"suono","hz":330,"ms":180}
 schermo sentinella-occupata 4738ed88
-< {"id":1,"ok":true,"data":{"proto":1,"firmware":"0.7.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":53,"sd":{"ok":true,"total":8.589935e9,"used":294912},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":1,"ok":true,"data":{"proto":1,"firmware":"0.8.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":53,"sd":{"ok":true,"total":8.589935e9,"used":294912},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
 < {"id":2,"ok":true,"data":{"networks":[{"ssid":"Casa-Bianchi","mine":true}]}}
 < {"id":3,"ok":true,"data":{"connected":true,"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"rssi":-48,"ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1","dns":["192.168.1.1"],"mac":"34:85:18:50:4F:4C","mine":true}}
 < {"id":4,"ok":false,"error":{"code":"busy","msg":"il Polpo è collegato a una rete Wi-Fi: scollegalo con net.disconnect"}}

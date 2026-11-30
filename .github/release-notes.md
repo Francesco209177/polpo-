@@ -2,20 +2,24 @@ Firmware per M5Stack Cardputer, **Polpo Studio** per PC e l'**app per Android**.
 
 Sito del progetto, con simulatore e installazione del firmware dal browser: {{sito}}
 
-**Novità della 0.7.0: la Sentinella Wi-Fi**
+**Novità della 0.8.0: la rete e un Polpo più comodo**
 
-- **Sentinella Wi-Fi** sul Polpo (*Wi-Fi › Sentinella*), in Polpo Studio per PC e nell'app per Android: un sensore
-  **solo in ascolto** che ti avvisa quando:
-  - qualcuno sta buttando giù una rete (raffica di disconnessioni, «deauth»);
-  - compare una **rete gemella** con lo stesso nome e una sicurezza più debole;
-  - qualcuno **imita una delle tue reti** (le segni tu in «Le mie reti»);
-  - compaiono centinaia di **reti finte** tutte insieme.
-- Riservatezza: legge solo le trame di gestione (i nomi delle reti e gli indirizzi dei router, che sono pubblici);
-  i contenuti e gli indirizzi dei telefoni e dei computer delle persone non arrivano nemmeno al firmware.
-- Il firmware **non può trasmettere** sul Wi-Fi: la funzione non c'è e un controllo automatico lo verifica a ogni
-  modifica. Restano esclusi per scelta deauth, reti finte, evil twin, captive portal e cattura di handshake o PMKID.
-- Grafico dei canali, reti viste, «Le mie reti» (anche da Polpo Studio), registro degli allarmi sulla microSD e
-  rapporto nella cassaforte di Polpo Studio.
+- **Rete** sul Polpo, in Polpo Studio per PC e nell'app per Android:
+  - il Polpo si collega alle **tue reti Wi-Fi** (fino a 8). La password si dà sul Polpo o da Polpo Studio, con la
+    conferma sul suo schermo, e **non esce mai dal Polpo** (dove resta salvata non cifrata);
+  - informazioni sulla connessione, **ping con grafico**, **ricerca DNS**;
+  - **dispositivi della rete** con i loro nomi (per esempio «Stampante-HP») e le **porte comuni** di un dispositivo:
+    solo su una rete che hai segnato come tua, solo indirizzi privati di casa, 20 porte una alla volta, senza
+    inviare dati. Niente prove di password né ricerca di vulnerabilità.
+- **Cercatore di segnale** (*Wi-Fi*): suona più in fretta man mano che ti avvicini al router scelto.
+- **Profili della Home** (Tutto, Radio, Rete, Casa), anche da Polpo Studio.
+- **Fn + Tab** torna all'ultima app; **Fn + `** apre il menu di accensione (spegni lo schermo, sospendi, spegni,
+  chiudi l'app, riavvia).
+
+**Dalla 0.7.0: la Sentinella Wi-Fi**
+
+- Un sensore solo in ascolto che avvisa di disconnessioni forzate, reti gemelle con sicurezza più debole, imitazioni
+  delle tue reti e centinaia di reti finte; nessun contenuto e nessun indirizzo dei dispositivi delle persone.
 
 **Dalla 0.6.0: il Polpo via Bluetooth e la prova sul vero**
 
@@ -64,7 +68,7 @@ Sito del progetto, con simulatore e installazione del firmware dal browser: {{si
 
 - Verificato con test automatici, simulatore, autodiagnosi dei pacchetti e un telefono Android emulato;
   **non ancora provato su hardware vero** (né Cardputer né telefono, né il cavo OTG, l'NFC, il Bluetooth, il Polpo via
-  Bluetooth, la Sentinella Wi-Fi o l'aggiornamento del firmware dal telefono). Se hai un Cardputer, la prova
+  Bluetooth, la Sentinella Wi-Fi, la Rete, il sonno o l'aggiornamento del firmware dal telefono). Se hai un Cardputer, la prova
   guidata aiuta molto.
 - L'app per Android non arriva dal Play Store: Android chiede di consentire l'installazione e Play Protect può
   avvisare. Il certificato di firma è sempre lo stesso; la sua impronta SHA-256 è sulla pagina «Telefono» del sito.

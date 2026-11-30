@@ -78,7 +78,7 @@ evento {"tipo":"script.end","riga":3,"testo":""}
 schermo fn-tab-collegato-al-pc 7f503b1c
 evento {"tipo":"suono","hz":1760,"ms":60}
 evento {"tipo":"suono","hz":330,"ms":180}
-< {"id":2,"ok":true,"data":{"proto":1,"firmware":"0.7.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":18,"sd":{"ok":true,"total":8.589935e9,"used":327680},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":2,"ok":true,"data":{"proto":1,"firmware":"0.8.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":18,"sd":{"ok":true,"total":8.589935e9,"used":327680},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
 < {"id":3,"ok":true,"data":{"profile":"tutto","profiles":["tutto","radio","rete","casa"]}}
 < {"id":4,"ok":true,"data":{"profile":"casa","profiles":["tutto","radio","rete","casa"]}}
 < {"id":5,"ok":false,"error":{"code":"bad_args","msg":"profile: tutto, radio, rete o casa"}}
