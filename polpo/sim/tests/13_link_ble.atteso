@@ -70,7 +70,7 @@ ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"
 schermo abbina-scaduto d7499a94
 ble-collega {"ok":true,"cifrato":false,"codice_chiesto":false}
 ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
-stato 7067 byte
+stato 7207 byte
 --- riavvio
 carica ok
 evento {"tipo":"luminosita","valore":170}

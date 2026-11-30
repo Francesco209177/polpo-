@@ -30,11 +30,13 @@ string(REGEX REPLACE ".*\"(.*)\".*" "\\1" POLPO_VERSIONE "${riga_versione}")
 message(STATUS "Polpo ${POLPO_VERSIONE}")
 
 # I file d'esempio che sul dispositivo arrivano dal linker.
+# Se uno di loro cambia, il file generato si rifà (prima bisognava ricominciare la compilazione da zero).
+file(GLOB_RECURSE FILE_SD CONFIGURE_DEPENDS "${POLPO}/sd_template/*")
 set(INCORPORATI "${CMAKE_CURRENT_BINARY_DIR}/incorporati.cpp")
 add_custom_command(
   OUTPUT "${INCORPORATI}"
   COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/scripts/incorpora.py" "${POLPO}" "${INCORPORATI}"
-  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/incorpora.py" "${POLPO}/platformio.ini"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/incorpora.py" "${POLPO}/platformio.ini" ${FILE_SD}
   VERBATIM)
 
 # --- il firmware vero: tutto src/ tranne il Bluetooth, più la libreria di logica pura ---

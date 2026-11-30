@@ -13,6 +13,7 @@ from .radio_tools import RadioTools
 from .rfid_tools import RfidTools
 from .script_tools import ScriptTools
 from .usb_tools import UsbTools
+from .wifi_tools import WifiTools
 
 TOOL_FACTORIES.update(
     {
@@ -23,6 +24,7 @@ TOOL_FACTORIES.update(
         "nfc": NfcTools,
         "usb": UsbTools,
         "bluetooth": BluetoothTools,
+        "wifi": WifiTools,
         "gpio": GpioTools,
         "rfid125": RfidTools,
         "ibutton": IButtonTools,

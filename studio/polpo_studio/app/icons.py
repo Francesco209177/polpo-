@@ -148,6 +148,21 @@ def _draw_bluetooth(p: QPainter, c: QColor) -> None:
     p.drawPath(path)
 
 
+def _draw_wifi(p: QPainter, c: QColor) -> None:
+    # uno scudo con le onde del Wi-Fi: la Sentinella che ascolta
+    path = QPainterPath()
+    path.moveTo(32, 6)
+    path.lineTo(54, 14)
+    path.cubicTo(54, 36, 46, 50, 32, 58)
+    path.cubicTo(18, 50, 10, 36, 10, 14)
+    path.closeSubpath()
+    p.drawPath(path)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    _arcs(p, 32, 42, [9, 17], 50, 80)
+    p.setBrush(QBrush(c))
+    p.drawEllipse(QPointF(32, 42), 3, 3)
+
+
 def _draw_usb(p: QPainter, c: QColor) -> None:
     p.drawLine(32, 8, 32, 50)
     p.drawLine(32, 8, 27, 15)
@@ -231,6 +246,7 @@ _DRAW = {
     "infrared": _draw_infrared,
     "gpio": _draw_gpio,
     "bluetooth": _draw_bluetooth,
+    "wifi": _draw_wifi,
     "usb": _draw_usb,
     "ibutton": _draw_ibutton,
     "files": _draw_files,

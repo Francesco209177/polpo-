@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..protocols import link, ndef
+from ..protocols import link, ndef, wids
 from ..protocols.link import make_error, make_event, make_ok
 from .firmware_sim import FirmwareSim, FirmwareSimUnavailable
 from .scheduler import Handle, Scheduler
@@ -22,7 +22,7 @@ from .scheduler import Handle, Scheduler
 log = logging.getLogger(__name__)
 
 BOARD = "Polpo virtuale (SIMULATO)"
-FIRMWARE = "0.6.0-virtuale"
+FIRMWARE = "0.7.0-virtuale"
 RF_BUDGET_LIMIT_MS = 288_000  # 8% di un'ora, come il firmware
 IR_PROTOCOLS = (
     "NEC", "NECext", "NEC42", "NEC42ext", "Samsung32", "RC5", "RC5X", "RC6",
@@ -106,6 +106,11 @@ class VirtualPolpo:
         self._sim_error: str | None = None
         self._script_tick: Handle | None = None
         self.tag_pages = self._blank_tag()
+        self._wids_reset()
+        self._wids_active = False
+        self._wids_extra: list[dict[str, Any]] = []  # reti comparse con gli attacchi simulati
+        self._wids_bursts: list[dict[str, Any]] = []  # raffiche di disconnessioni in corso
+        self._wids_tick: Handle | None = None
         self._write_tag(ndef.wrap_tlv(ndef.uri_message("https://example.org/polpo-simulato")))
         if sd_present:
             self._seed(seed_dir or _default_seed_dir())
@@ -177,6 +182,7 @@ class VirtualPolpo:
             h.cancel()
         self._streams.clear()
         self._rf_raw_on = False
+        self._wids_stop()  # senza collegamento non c'è nessuno a cui dare gli allarmi
 
     def _end_session(self) -> None:
         if not self.session:
@@ -216,7 +222,7 @@ class VirtualPolpo:
     # ---------------- microSD simulata ----------------
 
     def _seed(self, root: Path) -> None:
-        self.dirs.update(f"/polpo/{d}" for d in ("ir", "rf433", "nfc", "badusb", "logs", "script", "script/dati"))  # come il firmware
+        self.dirs.update(f"/polpo/{d}" for d in ("ir", "rf433", "nfc", "badusb", "logs", "script", "script/dati", "wifi"))  # come il firmware
         if not root.is_dir():
             return
         for p in sorted(root.rglob("*")):
@@ -486,6 +492,8 @@ class VirtualPolpo:
         if c == "nfc.write_ndef":
             return self._nfc_write(rid, a)
         if c == "wifi.scan":
+            if self._wids_active:  # come il firmware: una scansione farebbe saltare la radio da un canale all'altro
+                return self._err(rid, "busy", "la Sentinella Wi-Fi sta ascoltando: fermala con wids.stop")
             self._pending = "wifi"
             self._sched.call_later(self._t(2.0), lambda: self._finish("wifi", rid, self._wifi_results()))
             return
@@ -494,6 +502,8 @@ class VirtualPolpo:
             self._pending = "ble"
             self._sched.call_later(self._t(ms / 1000), lambda: self._finish("ble", rid, self._ble_results()))
             return
+        if c.startswith("wids."):
+            return self._wids(rid, c, a)
         if c == "gpio.i2c_scan":
             devs = [{"addr": 0x28, "name": I2C_NAMES[0x28]}] if self.rfid2 else []
             return self._ok(rid, {"devices": devs})
@@ -849,3 +859,240 @@ class VirtualPolpo:
             ],
             "simulated": True,
         }
+
+    # ---------------- Sentinella Wi-Fi simulata ----------------
+    # L'«aria» attorno al Polpo virtuale: poche reti inventate e, a richiesta di Polpo Studio, gli attacchi da
+    # riconoscere. Le regole sono quelle del contratto (PROTOCOLLO_POLPO_LINK.md, «Sentinella Wi-Fi»), in piccolo:
+    # il tempo della Sentinella scorre a fette di 250 ms, una per canale quando li ascolta tutti.
+
+    def _wids_reset(self) -> None:
+        self._wids_channel = 0  # scelto: 0 = tutti i canali
+        self._wids_current = 1  # quello che sta ascoltando
+        self._wids_mine: list[dict[str, Any]] = []
+        self._wids_started = time.monotonic()
+        self._wids_slot = -1
+        self._wids_stats_n = 0
+        self._wids_frames = 0
+        self._wids_seen: dict[str, dict[str, Any]] = {}
+        self._wids_per_channel = {c: {"frames": 0, "bssids": set()} for c in range(1, wids.CANALI + 1)}
+        self._wids_alarms: list[dict[str, Any]] = []
+        self._wids_last: dict[tuple[str, str], float] = {}
+        self._wids_new: list[float] = []  # quando sono comparsi i BSSID nuovi (per la valanga di reti finte)
+        self._wids_deauth: dict[str, list[tuple[float, int]]] = {}
+
+    def _wids_sim_s(self) -> float:
+        """Secondi della Sentinella (simulati) dall'accensione."""
+        return (time.monotonic() - self._wids_started) / self.time_scale
+
+    def _wids_air(self) -> list[dict[str, Any]]:
+        now = time.monotonic()
+        self._wids_extra = [x for x in self._wids_extra if x["until"] > now]
+        return WIDS_AIR + self._wids_extra
+
+    def _wids_check_args(self, rid: int, a: dict[str, Any]) -> tuple[int, list[dict[str, Any]] | None] | None:
+        ch = a.get("channel", 0)
+        if isinstance(ch, bool) or not isinstance(ch, int) or not 0 <= ch <= wids.CANALI:
+            self._err(rid, "bad_args", "channel: 0 (tutti i canali) oppure da 1 a 13")
+            return None
+        if "mine" not in a:
+            return ch, None
+        mine = a["mine"]
+        ok = isinstance(mine, list) and len(mine) <= wids.MAX_RETI
+        for r in mine if ok else []:
+            bs = r.get("bssids") if isinstance(r, dict) else None
+            if (
+                not isinstance(r, dict)
+                or wids.errore_ssid(r.get("ssid")) is not None
+                or not isinstance(bs, list)
+                or len(bs) > wids.MAX_BSSID
+                or any(wids.normalizza_bssid(b) is None for b in bs)
+            ):
+                ok = False
+                break
+        if not ok:
+            self._err(rid, "bad_args", "mine: al massimo 8 reti, ognuna con il nome e al massimo 4 BSSID")
+            return None
+        return ch, [{"ssid": r["ssid"], "bssids": [wids.normalizza_bssid(b) for b in r["bssids"]]} for r in mine]
+
+    def _wids(self, rid: int, c: str, a: dict[str, Any]) -> None:
+        if c == "wids.start":
+            if self._wids_active:
+                return self._err(rid, "busy", "la Sentinella Wi-Fi è già accesa")
+            checked = self._wids_check_args(rid, a)
+            if checked is None:
+                return
+            ch, mine = checked
+            if mine is None:  # come il firmware: senza «mine» valgono le reti salvate sulla microSD
+                mine = self._wids_file_mine()
+            self._wids_reset()
+            self._wids_channel, self._wids_current, self._wids_mine = ch, ch or 1, mine
+            self._wids_active = True
+            self._wids_tick = self._sched.call_later(self._wids_period(), self._wids_step)
+            return self._ok(rid, {"channel": ch, "simulated": True})
+        if c == "wids.stop":
+            self._wids_stop()
+            return self._ok(rid)
+        if c == "wids.state":
+            return self._ok(rid, self._wids_state())
+        self._err(rid, "unknown_cmd", "comando non gestito")
+
+    def _wids_file_mine(self) -> list[dict[str, Any]]:
+        try:
+            return wids.leggi_mie_reti(self.files.get(wids.PERCORSO_MIE_RETI, b""))["reti"]
+        except wids.MieRetiNonValide:
+            return []
+
+    def _wids_stop(self) -> None:
+        self._wids_active = False
+        if self._wids_tick is not None:
+            self._wids_tick.cancel()
+            self._wids_tick = None
+
+    def _wids_period(self) -> float:
+        return max(self._t(0.25), 0.02)
+
+    def _wids_state(self) -> dict[str, Any]:
+        return {
+            "active": self._wids_active,
+            "channel": self._wids_current if self._wids_active else 0,
+            "frames": self._wids_frames,
+            "networks": [dict(n) for n in list(self._wids_seen.values())[:40]],
+            "channels": [
+                {"channel": ch, "networks": len(v["bssids"]), "frames": v["frames"]} for ch, v in self._wids_per_channel.items()
+            ],
+            "alarms": [dict(x) for x in self._wids_alarms[-20:]],
+            "simulated": True,
+        }
+
+    def _wids_step(self) -> None:
+        self._wids_tick = None
+        if not self._wids_active:
+            return
+        sim = self._wids_sim_s()
+        target = int(sim / 0.25)
+        first = max(self._wids_slot + 1, target - 52)  # dopo una pausa lunga si recuperano al più 13 s
+        for slot in range(first, target + 1):
+            self._wids_listen(slot)
+        self._wids_slot = max(self._wids_slot, target)
+        if int(sim / 2) > self._wids_stats_n:
+            self._wids_stats_n = int(sim / 2)
+            if self.session:
+                self._emit(
+                    "wids.stats",
+                    {"frames": self._wids_frames, "networks": len(self._wids_seen), "channel": self._wids_current, "simulated": True},
+                )
+        self._wids_tick = self._sched.call_later(self._wids_period(), self._wids_step)
+
+    def _wids_listen(self, slot: int) -> None:
+        """Una fetta di 250 ms su un canale: i beacon delle reti di quel canale e le eventuali disconnessioni."""
+        t = slot * 0.25
+        ch = self._wids_channel or slot % wids.CANALI + 1
+        self._wids_current = ch
+        here = self._wids_per_channel[ch]
+        now = time.monotonic()
+        for ap in self._wids_air():
+            if ap["channel"] != ch:
+                continue
+            n = 2 + slot % 2  # circa 10 beacon al secondo
+            self._wids_frames += n
+            here["frames"] += n
+            here["bssids"].add(ap["bssid"])
+            if ap["bssid"] not in self._wids_seen:
+                self._wids_new_network(ap, t)
+        for b in self._wids_bursts:
+            if b["until"] <= now or b["channel"] != ch:
+                continue
+            n = 15  # 60 trame di disconnessione al secondo
+            self._wids_frames += n
+            here["frames"] += n
+            seen = [(x, k) for x, k in self._wids_deauth.get(b["bssid"], []) if x > t - 2] + [(t, n)]
+            self._wids_deauth[b["bssid"]] = seen
+            count = sum(k for _x, k in seen)
+            if count >= 10:
+                self._wids_alarm("deauth", b["ssid"], b["bssid"], ch, count, b["rssi"], t)
+        self._wids_bursts = [b for b in self._wids_bursts if b["until"] > now]
+
+    def _wids_new_network(self, ap: dict[str, Any], t: float) -> None:
+        mine = next((m for m in self._wids_mine if m["ssid"] == ap["ssid"]), None)
+        net = {
+            "ssid": ap["ssid"], "bssid": ap["bssid"], "channel": ap["channel"], "auth": ap["auth"], "rssi": ap["rssi"],
+            "mine": mine is not None and ap["bssid"] in mine["bssids"],
+        }  # fmt: skip
+        self._wids_seen[ap["bssid"]] = net
+        # una rete gemella: lo stesso nome con un altro BSSID e una protezione più debole
+        for other in self._wids_seen.values():
+            if other["bssid"] == net["bssid"] or not net["ssid"] or other["ssid"] != net["ssid"]:
+                continue
+            a, b = WIDS_STRENGTH.get(net["auth"]), WIDS_STRENGTH.get(other["auth"])
+            if a is None or b is None or a == b:
+                continue
+            weak = net if a < b else other
+            self._wids_alarm("twin", weak["ssid"], weak["bssid"], weak["channel"], 1, weak["rssi"], t)
+        if mine is not None and not net["mine"]:
+            self._wids_alarm("impostor", net["ssid"], net["bssid"], net["channel"], 1, net["rssi"], t)
+        self._wids_new = [x for x in self._wids_new if x > t - 60] + [t]
+        if len(self._wids_new) >= 30:
+            self._wids_alarm("beacon_flood", net["ssid"], net["bssid"], net["channel"], len(self._wids_new), net["rssi"], t)
+
+    def _wids_alarm(self, kind: str, ssid: str, bssid: str, channel: int, count: int, rssi: int, t: float) -> None:
+        key = ("" if kind == "beacon_flood" else bssid, kind)
+        last = self._wids_last.get(key)
+        if last is not None and t - last < 30:  # al massimo uno ogni 30 s per rete e tipo
+            return
+        self._wids_last[key] = t
+        data = {"type": kind, "ssid": ssid, "bssid": bssid, "channel": channel, "count": count, "rssi": rssi, "t_s": int(t), "simulated": True}
+        self._wids_alarms = (self._wids_alarms + [data])[-20:]
+        if self.session:
+            self._emit("wids.alarm", dict(data))
+
+    # Per Polpo Studio: gli attacchi da far succedere nell'aria simulata (i pulsanti «Prova un attacco»).
+
+    def wids_attack(self, kind: str) -> str:
+        """Fa comparire un attacco attorno al Polpo virtuale. Restituisce "ok", oppure "no_mine" se per imitare una
+        rete tua la Sentinella deve conoscerne almeno una (Le mie reti)."""
+        now = time.monotonic()
+        if kind == "deauth":
+            home = WIDS_AIR[0]
+            burst = {"ssid": home["ssid"], "bssid": home["bssid"], "channel": home["channel"], "rssi": -52, "until": now + self._t(8)}
+            self._sched.call_soon(lambda: self._wids_bursts.append(burst))
+        elif kind == "twin":
+            home = WIDS_AIR[0]
+            ap = {"ssid": home["ssid"], "bssid": "02:00:00:00:66:01", "channel": home["channel"], "auth": "open", "rssi": -41, "until": now + self._t(60)}
+            self._sched.call_soon(lambda: self._wids_extra.append(ap))
+        elif kind == "impostor":
+            mine = list(self._wids_mine) if self._wids_active else self._wids_file_mine()
+            if not mine:
+                return "no_mine"
+            target = mine[0]
+            auth = next((x["auth"] for x in WIDS_AIR if x["ssid"] == target["ssid"]), "wpa2")
+            ch = next((x["channel"] for x in WIDS_AIR if x["ssid"] == target["ssid"]), 6)
+            ap = {"ssid": target["ssid"], "bssid": "02:00:00:00:66:02", "channel": ch, "auth": auth, "rssi": -44, "until": now + self._t(60)}
+            self._sched.call_soon(lambda: self._wids_extra.append(ap))
+        elif kind == "beacon_flood":
+            ch = self._wids_channel or 6
+            fake = [
+                {"ssid": f"Rete finta {i:02d}", "bssid": f"02:00:00:00:F0:{i:02X}", "channel": ch, "auth": "open", "rssi": -60 - i % 20, "until": now + self._t(60)}
+                for i in range(1, 41)
+            ]
+            self._sched.call_soon(lambda: self._wids_extra.extend(fake))
+        elif kind == "calm":
+            self._sched.call_soon(lambda: (self._wids_extra.clear(), self._wids_bursts.clear()))
+        else:
+            raise ValueError(f"attacco sconosciuto: {kind}")
+        return "ok"
+
+    @property
+    def wids_active(self) -> bool:
+        return self._wids_active
+
+
+# L'aria del Polpo virtuale: due router della rete di casa (stessa protezione: nessun allarme), gli ospiti e
+# l'ufficio. Indirizzi «amministrati localmente» (02:…), che nessun router vero usa.
+WIDS_AIR: list[dict[str, Any]] = [
+    {"ssid": "Rete simulata - casa", "bssid": "02:00:00:00:10:01", "channel": 6, "auth": "wpa2", "rssi": -48},
+    {"ssid": "Rete simulata - casa", "bssid": "02:00:00:00:10:04", "channel": 1, "auth": "wpa2", "rssi": -71},
+    {"ssid": "Rete simulata - ospiti", "bssid": "02:00:00:00:10:02", "channel": 11, "auth": "open", "rssi": -63},
+    {"ssid": "Rete simulata - ufficio", "bssid": "02:00:00:00:10:03", "channel": 1, "auth": "wpa3", "rssi": -77},
+]
+WIDS_STRENGTH = {"open": 0, "wep": 1, "wpa": 2, "wpa2": 3, "wpa3": 4}
+WIDS_ATTACKS = ("deauth", "twin", "impostor", "beacon_flood")

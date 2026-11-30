@@ -38,6 +38,7 @@ export const NELL_APP = new Set([
   "radio.bands", "radio.rx", "radio.raw", "radio.analysis", "radio.archive", "radio.tx", "radio.editor", "radio.report",
   "nfc.detect", "nfc.read", "nfc.analysis", "nfc.ndef", "nfc.archive", "nfc.write",
   "ble.scan", "ble.gatt", "ble.rw", "ble.connect", "ble.authorized",
+  "wifi.sentinel", "wifi.mine", "wifi.channels", "wifi.report",
   "ir.library", "ir.send", "ir.learn", "ir.import", "ir.profiles",
   "gpio.grove", "gpio.calc", "gpio.console", "gpio.boards", "gpio.bridge",
   "ib.read", "ib.analysis", "ib.archive",

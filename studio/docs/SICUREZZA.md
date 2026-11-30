@@ -49,6 +49,24 @@ aprono nel telefono cassaforti, registri e backup creati dal programma per PC e 
 manomissioni siano segnalate allo stesso modo. «Ricorda su questo computer» non c'è ancora nel telefono: serve
 sempre la frase (o il PIN per il blocco rapido). Anche nel telefono i file esportati e i report non sono cifrati.
 
+## Funzioni escluse per scelta
+
+Compaiono nei moduli come **Non disponibile**, con il motivo: disturbo radio (jamming) e prove a forza bruta, rolling
+code, recupero di chiavi MIFARE Classic e copie di badge, emulazione di carte e chiavi iButton, scrittura di T5577,
+annunci Bluetooth falsi, avvio dal PC degli script BadUSB, trasmissioni dagli script PolpoScript e **attacchi Wi-Fi**:
+deauth (disconnessioni forzate), reti finte, evil twin, cattura di handshake o PMKID.
+
+## Sentinella Wi-Fi
+
+La Sentinella Wi-Fi (dalla 0.7.0) è **difensiva e passiva**: il Polpo ascolta in modalità promiscua con il filtro
+*solo trame di gestione*, quindi le trame di dati (i contenuti) non arrivano nemmeno al firmware, e il firmware non ha
+una funzione per trasmettere trame Wi-Fi fatte a mano (lo controlla la CI; Polpo Link non ha un comando per farlo).
+Dalle trame si leggono solo tipo, BSSID della rete (l'indirizzo pubblico del router), nome della rete e protezione:
+gli indirizzi dei dispositivi delle persone non si leggono né si conservano, le richieste di probe sono ignorate,
+niente EAPOL, handshake o PMKID. Polpo Studio non salva le reti viste; il rapporto degli allarmi contiene solo i BSSID
+dei router e si salva solo se lo chiedi. Con il Polpo virtuale l'«aria» e gli attacchi sono inventati e segnati
+SIMULATO.
+
 ## Modalità laboratorio
 
 Serve per: trasmettere a 433 MHz, scrivere tag NFC, aggiornare il firmware del Polpo, programmare schede ESP32,

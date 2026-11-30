@@ -7,7 +7,9 @@ Questa cartella viene creata dal firmware Polpo al primo avvio.
   badusb/   script per la tastiera USB (.txt, sottoinsieme di DuckyScript)
   rf433/    segnali radio a 433,92 MHz (.sub, codici fissi o RAW)
   nfc/      letture di tag NFC (.nfc)
-  logs/     risultati delle scansioni Wi-Fi e Bluetooth (.csv)
+  logs/     scansioni Wi-Fi e Bluetooth (.csv), allarmi della Sentinella,
+            rapporti della prova sul vero (.json)
+  wifi/     le tue reti per la Sentinella Wi-Fi (mie_reti.json)
   script/   mini-app scritte in PolpoScript (.polpo); in script/dati/ i
             file che le mini-app salvano (per esempio i record)
 

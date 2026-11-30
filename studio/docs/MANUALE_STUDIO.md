@@ -109,6 +109,7 @@ Limiti:
 | **Infrarossi** | Libreria di codici pubblici, telecomandi personali, import `.ir`, telecomando grafico, apprendimento | Polpo (+ IR Unit per imparare) |
 | **GPIO ed elettronica** | Pin Grove e I2C del Polpo, console seriale, schede riconosciute, programmazione ESP32 (esptool), calcolatori, Polpo Bridge | PC, Polpo, schede Arduino/ESP32 |
 | **Bluetooth** | Scansione, dispositivi autorizzati, servizi GATT, letture, notifiche | Adattatore Bluetooth del PC |
+| **Sentinella Wi-Fi** | Il Polpo ascolta l'aria e avvisa degli attacchi Wi-Fi intorno a te: allarmi dal vivo, reti viste, mappa dei canali, «Le mie reti», rapporto. Solo ascolto | Polpo (firmware 0.7.0 o più recente) |
 | **USB** | Periferiche, porte seriali (con avviso sui driver mancanti), HID (solo elenco), tester tastiera/mouse, editor DuckyScript | PC |
 | **iButton** | Ricerca ROM, famiglia, CRC8, archivio (Sperimentale) | Polpo Bridge + sonda 1-Wire |
 | **Archivio file** | Tutti i file della cassaforte: categorie, ricerca, note, import/export, verifica | — |
@@ -136,6 +137,45 @@ Uno script disegna, suona, legge i tasti e salva piccoli file nella sua cartella
 infrarossi, NFC), né scrivere come una tastiera USB, né usare Bluetooth e Wi-Fi. Per questo non serve la modalità
 laboratorio.
 
+### Sentinella Wi-Fi
+
+La **Sentinella Wi-Fi** (dal firmware 0.7.0) trasforma il Polpo in un sensore che **ascolta soltanto** e ti avvisa
+degli attacchi Wi-Fi intorno a te. Si accende dal modulo (oppure sul Polpo, *Wi-Fi › Sentinella*): su **tutti i
+canali** da 1 a 13, uno dopo l'altro, oppure su **un canale solo** (quello della tua rete: così non perde niente).
+
+Che cosa riconosce:
+
+| Allarme | Che cosa vuol dire |
+|---|---|
+| **Qualcuno sta buttando giù la rete «X»** | Almeno 10 trame di disconnessione forzata (deauthentication o disassociation) per la stessa rete in 2 secondi: chi è collegato continua a perdere la rete. |
+| **Rete gemella di «X» con sicurezza più debole** | Una rete con lo stesso nome ma un altro router e meno protezione (per esempio aperta invece di WPA2): una possibile trappola per rubare password. Più router con lo stesso nome e la stessa protezione sono normali e non fanno scattare niente. |
+| **Qualcuno imita la tua rete «X»** | Una delle **tue reti** trasmessa da un router (BSSID) che non è tuo. |
+| **Centinaia di reti finte** | Almeno 30 reti mai viste comparse in un minuto: qualcuno ne annuncia tante tutte insieme. |
+
+Per ogni rete e tipo arriva al massimo un allarme ogni 30 secondi. Ogni allarme compare nell'elenco (con
+**Che cosa fare**), nel registro attività e nelle notifiche. Nella scheda **Reti viste** ci sono le reti sentite
+(con la protezione); **Canali** mostra quante reti e trame ci sono su ogni canale e il canale più libero per la tua
+rete, tra 1, 6 e 11.
+
+**Le mie reti**: il nome delle tue reti e i BSSID dei tuoi router (fino a 8 reti e 4 BSSID per rete). Si
+leggono e si salvano sul Polpo, in `/polpo/wifi/mie_reti.json`; in **Reti viste** il pulsante «È mia» aggiunge una
+rete con il suo router. Se aggiungi un ripetitore, aggiungi anche il suo BSSID, altrimenti la Sentinella lo
+scambia per un impostore.
+
+**Rapporto**: testo o CSV con gli allarmi, da salvare nella cassaforte (categoria *diagnostica*) o in un file.
+Nel CSV i nomi delle reti che iniziano con `=`, `+`, `-` o `@` hanno davanti un apostrofo, perché un foglio di
+calcolo non li prenda per formule.
+
+**Che cosa non fa, mai**: non trasmette niente (il firmware non ha nemmeno la funzione per inviare trame Wi-Fi
+fatte a mano), non disconnette, non crea reti finte, non cattura handshake o PMKID, non legge i contenuti (le trame
+di dati non arrivano nemmeno al firmware). **Privacy**: dalle trame di gestione legge solo il tipo, il BSSID della
+rete (l'indirizzo del router, pubblico), il nome della rete e la protezione; gli indirizzi dei **dispositivi delle
+persone** non si leggono né si conservano, le richieste di probe sono ignorate, le reti viste non si salvano.
+
+Con il **Polpo virtuale** il riquadro **Prova la Sentinella (aria simulata)** fa succedere un attacco attorno a lui
+(disconnessioni forzate, una rete gemella aperta, una tua rete imitata, una valanga di reti finte) per vedere
+l'allarme che arriva. Tutto è segnato SIMULATO.
+
 ## 6. Modalità laboratorio
 
 Trasmettere a 433 MHz, scrivere tag NFC, programmare schede, pilotare uscite GPIO e usare app di terze parti
@@ -162,6 +202,9 @@ tastiera, schede della Home, notifiche, hardware dichiarato. In ogni modulo la s
 | Polpo via Bluetooth: «il Bluetooth del computer è spento» | Accendilo nelle impostazioni del sistema; su Linux controlla `systemctl status bluetooth` e `rfkill`. |
 | Funzione "Non verificabile" | Dichiara il componente in Impostazioni › Hardware. |
 | Script: "comando sconosciuto" con il Polpo vero | Il firmware è più vecchio della 0.2.0: aggiornalo. |
+| Sentinella Wi-Fi: "comando sconosciuto" | Il firmware è più vecchio della 0.7.0: aggiornalo. |
+| Sentinella Wi-Fi: "Qualcuno imita la tua rete" per un router tuo | È un ripetitore o un secondo router non ancora in «Le mie reti»: aggiungi il suo BSSID e salva. |
+| Sentinella Wi-Fi: le mie reti non si salvano | Manca la cartella `/polpo/wifi` sulla microSD: la crea il firmware 0.7.0 all'avvio. |
 | Script: "il Polpo virtuale non può eseguire gli script" | Manca il firmware simulato (`polpo-sim.wasm`): succede solo avviando Polpo Studio dal codice sorgente senza averlo costruito. |
 
 ## 9. Polpo Studio nel telefono (app per Android)
@@ -178,7 +221,7 @@ trasmettere danno gli stessi risultati.
 - **Moduli**: Polpo (informazioni, diagnostica, microSD, reti Wi-Fi e Bluetooth vicine), Script, Infrarossi
   (libreria, telecomandi personali, apprendimento), Radio 433 (ricezione, RAW e analisi, archivio con i tuoi
   dispositivi, editor, report, trasmissione), NFC (lettura e analisi, analizzatore NDEF, archivio, scrittura su tag
-  tuoi), Bluetooth, RFID 125 kHz, iButton, USB (dispositivi collegati, tester di tastiera e mouse, editor
+  tuoi), Bluetooth, Sentinella Wi-Fi (dalla 0.7: allarmi, reti viste, canali, le mie reti, rapporto), RFID 125 kHz, iButton, USB (dispositivi collegati, tester di tastiera e mouse, editor
   DuckyScript), GPIO (pin e bus I2C della porta Grove, console seriale, schede collegate, Polpo Bridge, calcolatori),
   App (strumenti integrati), Archivio, Sicurezza, Registro, Impostazioni e l'elenco di tutte le funzioni con il loro
   stato nel telefono.
