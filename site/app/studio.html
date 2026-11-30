@@ -1,6 +1,6 @@
 <!--
 title: Polpo Studio nel telefono
-description: Polpo Studio nell'app per Android: comanda il Polpo con il cavo USB oppure prova tutto con il Polpo virtuale.
+description: Polpo Studio nell'app per Android: comanda il Polpo con il cavo USB o via Bluetooth, oppure prova tutto con il Polpo virtuale.
 nav: studio
 class: pagina-studio
 -->
@@ -8,7 +8,7 @@ class: pagina-studio
   <div class="container">
     <p class="eyebrow studio">Polpo Studio · versione {{studio_version}}</p>
     <h1>Polpo Studio</h1>
-    <p class="lead">Comanda il Polpo dal telefono con un cavo USB, oppure prova tutto con il <strong>Polpo virtuale</strong>, che esegue il firmware vero qui dentro.</p>
+    <p class="lead">Comanda il Polpo dal telefono con un cavo USB o via Bluetooth, oppure prova tutto con il <strong>Polpo virtuale</strong>, che esegue il firmware vero qui dentro.</p>
   </div>
 </section>
 
@@ -32,6 +32,14 @@ class: pagina-studio
           <div class="btn-row">
             <button type="button" class="btn btn-ghost" id="st-usb-cerca">Cerca di nuovo</button>
             <button type="button" class="btn btn-ghost" id="st-webserial" hidden>Scegli la porta USB</button>
+          </div>
+        </div>
+        <div>
+          <h3>Il Polpo vero, via Bluetooth</h3>
+          <p class="small">Con il firmware 0.6 o successivo. Sul Polpo accendi <em>Impostazioni › Polpo via Bluetooth</em>. La prima volta apri anche <em>Abbina un dispositivo</em> (resta aperto 60 secondi), poi qui premi «Cerca» e «Collega»: nella finestra di Android scrivi il <strong>codice di 6 cifre</strong> che compare sullo schermo del Polpo. Infine, sul Polpo accetta il collegamento.</p>
+          <ul class="st-elenco" id="st-ble"></ul>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" id="st-ble-cerca">Cerca</button>
           </div>
         </div>
         <div>

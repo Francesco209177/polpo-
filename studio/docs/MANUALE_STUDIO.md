@@ -1,7 +1,8 @@
 # Polpo Studio — manuale
 
 Polpo Studio è il programma per PC che accompagna il **Polpo** (M5Stack Cardputer con il firmware Polpo).
-Comanda il Polpo via USB, usa i lettori esterni economici e conserva tutto in una cassaforte cifrata.
+Comanda il Polpo con il cavo USB o via Bluetooth, usa i lettori esterni economici e conserva tutto in una cassaforte
+cifrata.
 
 ## 1. Installazione
 
@@ -53,6 +54,49 @@ rilevare automaticamente**: se li hai collegati, dichiaralo in **Impostazioni �
    (la porta Grove è condivisa). Premendo Indietro sul Polpo il collegamento si chiude.
 
 Senza hardware puoi usare **Home › Usa il Polpo virtuale**: tutto ciò che produce è segnato **SIMULATO**.
+
+### Via Bluetooth (firmware 0.6.0 o più recente) — *Sperimentale*
+
+Lo stesso collegamento, senza cavo: gli stessi comandi, le stesse conferme sullo schermo del Polpo. Serve un
+computer con il Bluetooth Low Energy: l'abbinamento usa le *LE Secure Connections*, quindi un adattatore Bluetooth
+4.2 o più recente (su Linux con BlueZ attivo). Il collegamento è cifrato e il Polpo accetta solo i computer
+**abbinati**, perciò la prima volta si abbina.
+
+**La prima volta: abbinare il computer al Polpo** (l'abbinamento lo fa il sistema operativo, non Polpo Studio)
+
+1. Sul Polpo apri **Impostazioni › Polpo via Bluetooth** e accendi il Link via Bluetooth (di serie è spento; spento,
+   il Polpo non si fa vedere).
+2. Sempre lì scegli **Abbina un dispositivo**: per **60 secondi** il Polpo accetta un nuovo abbinamento. Fuori da
+   quella finestra scollega subito chi non è abbinato.
+3. Sul computer apri le impostazioni Bluetooth e scegli **Polpo-XXXX** (le ultime 4 cifre del suo indirizzo):
+   - **Windows 10/11**: *Impostazioni › Bluetooth e dispositivi › Aggiungi dispositivo › Bluetooth*;
+   - **Linux**: le impostazioni Bluetooth del desktop (GNOME, KDE…), oppure dal terminale
+     `bluetoothctl`, poi `scan on`, `pair XX:XX:XX:XX:XX:XX` (l'indirizzo del Polpo-XXXX) e `scan off`;
+   - **macOS** (solo da sorgente): *Impostazioni di Sistema › Bluetooth*.
+4. Il Polpo mostra un **codice di 6 cifre**: scrivilo sul computer quando te lo chiede.
+
+**Poi, ogni volta**
+
+1. In Polpo Studio premi **Home › Collega via Bluetooth…** (o *Polpo › Collega via Bluetooth…*): si apre la scheda
+   **Bluetooth** della finestra «Collega il Polpo».
+2. Premi **Cerca i Polpo vicini** (5 secondi), scegli il tuo Polpo e premi **Collega**. La volta dopo Polpo Studio
+   propone già l'ultimo Polpo usato.
+3. Sullo schermo del Polpo accetta il collegamento («… via Bluetooth. Accetti?»).
+
+La barra di stato e la Home dicono **Collegato via Bluetooth**. Una sola sessione alla volta: se il Polpo è già
+collegato con il cavo USB a un altro programma, il collegamento via Bluetooth riceve «occupato» (e viceversa).
+Se il Bluetooth cade (Polpo troppo lontano o spento), la sessione finisce come quando si scollega il cavo.
+
+Limiti:
+
+- **Non ancora provato con un Polpo vero**: solo con test automatici e un Bluetooth finto. Il firmware 0.6.0 e il
+  collegamento sono nuovi: segnala i problemi.
+- È più lento del cavo (ogni riga va in pezzi da 244 byte, uno alla volta con conferma; con alcune versioni vecchie
+  di BlueZ i pezzi sono da 20 byte): trasferire file grandi richiede più tempo.
+- L'**aggiornamento del firmware** si fa solo con il cavo USB.
+- Mentre il Link via Bluetooth è acceso, il telecomando multimediale Bluetooth del Polpo non si può usare.
+- Il modulo **Bluetooth** di Polpo Studio (scansione, servizi GATT dei tuoi dispositivi) è un'altra cosa: usa lo stesso
+  adattatore del PC, ma non serve per collegare il Polpo.
 
 ## 5. I moduli
 
@@ -113,6 +157,9 @@ tastiera, schede della Home, notifiche, hardware dichiarato. In ogni modulo la s
 | "Nessuna risposta: su questa porta non c'è un Polpo" | Porta sbagliata, oppure firmware senza Polpo Link: aggiornalo dalla pagina web del flasher. |
 | "Rifiutato sullo schermo del Polpo" | Hai premuto No sul Polpo, o sono passati 20 secondi. |
 | Bluetooth "Richiede hardware esterno" | Adattatore assente o spento; su Linux serve BlueZ attivo. |
+| Polpo via Bluetooth: «non è abbinato» o il collegamento si chiude subito | Il computer non è abbinato (o il legame è stato cancellato con *Dimentica gli abbinati*): sul Polpo *Impostazioni › Polpo via Bluetooth › Abbina un dispositivo*, poi abbinalo dalle impostazioni Bluetooth del computer con il codice di 6 cifre. Se il computer lo ricorda ancora, prima rimuovilo («Rimuovi dispositivo» / `bluetoothctl remove`). |
+| Polpo via Bluetooth: «Polpo non trovato» o la ricerca non lo trova | Link via Bluetooth spento sul Polpo, Polpo lontano, oppure già collegato a un telefono o a un altro computer. Se il sistema lo tiene collegato dopo l'abbinamento, scollegalo (senza dimenticarlo) dalle impostazioni Bluetooth e cerca di nuovo. |
+| Polpo via Bluetooth: «il Bluetooth del computer è spento» | Accendilo nelle impostazioni del sistema; su Linux controlla `systemctl status bluetooth` e `rfkill`. |
 | Funzione "Non verificabile" | Dichiara il componente in Impostazioni › Hardware. |
 | Script: "comando sconosciuto" con il Polpo vero | Il firmware è più vecchio della 0.2.0: aggiornalo. |
 | Script: "il Polpo virtuale non può eseguire gli script" | Manca il firmware simulato (`polpo-sim.wasm`): succede solo avviando Polpo Studio dal codice sorgente senza averlo costruito. |
@@ -163,6 +210,9 @@ Il codice è in `site/assets/js/studio/` e `site/app/studio.html`; l'app in `and
 ## 10. Limiti onesti
 
 Polpo Studio è stato provato con test automatici, il Polpo virtuale e porte seriali simulate (pty), non con un
-Polpo, adattatori Bluetooth, lettori NFC/125 kHz o schede Arduino veri. La versione nel telefono è provata nel
+Polpo, adattatori Bluetooth, lettori NFC/125 kHz o schede Arduino veri. Il **Polpo via Bluetooth** è provato con un
+client Bluetooth finto (pezzi da MTU − 3, notifiche spezzate, cadute del collegamento), non con un Polpo e un
+adattatore veri: l'abbinamento con il codice di 6 cifre, in particolare, dipende dal sistema operativo. La versione nel telefono è provata nel
 browser con lo schermo di un telefono e su un telefono Android emulato, non su un telefono vero con il cavo OTG, l'NFC, il Bluetooth o l'infrarosso veri. Le parti segnate **Sperimentali**
-(aggiornamento firmware, lettore PC/SC, Polpo Bridge, iButton, app di terze parti) vanno provate con attenzione.
+(aggiornamento firmware, Polpo via Bluetooth, lettore PC/SC, Polpo Bridge, iButton, app di terze parti) vanno
+provate con attenzione.

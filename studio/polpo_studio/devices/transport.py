@@ -24,6 +24,7 @@ class Transport:
 
     simulated = False
     name = ""
+    via = ""  # "usb", "ble" o "virtuale": come è collegato il Polpo (per l'interfaccia)
 
     def open(self, on_line: LineCallback, on_closed: ClosedCallback) -> None:
         raise NotImplementedError
@@ -45,6 +46,8 @@ class SerialTransport(Transport):
       l'aggiornamento del firmware);
     * accesso esclusivo, così un monitor seriale aperto non ruba le risposte.
     """
+
+    via = "usb"
 
     def __init__(self, port: str, baudrate: int = 115200) -> None:
         if baudrate == 1200:
@@ -144,6 +147,7 @@ class VirtualTransport(Transport):
     """Collega il client a un :class:`VirtualPolpo` in memoria. Tutto è SIMULATO."""
 
     simulated = True
+    via = "virtuale"
 
     def __init__(self, device: VirtualPolpo | None = None, *, own_device: bool | None = None) -> None:
         self.device = device or VirtualPolpo()

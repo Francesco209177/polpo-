@@ -1,6 +1,5 @@
 package io.github.francesco209177.polpo
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -33,15 +32,17 @@ import java.util.UUID
 
 /**
  * Il Bluetooth LE del telefono: scansione passiva e, per un dispositivo scelto, solo lettura delle caratteristiche e
- * notifiche. Niente annunci, niente scritture, niente abbinamento. Eventi per la pagina con [manda]: «ble.risultato»,
- * «ble.collegato», «ble.letto», «ble.notifica», «ble.scollegato», «ble.errore».
+ * notifiche. Niente annunci, niente scritture, niente abbinamento: il Polpo via Bluetooth, l'unico a cui l'app scrive, è
+ * in [LinkBle]. Eventi per la pagina con [manda]: «ble.risultato», «ble.collegato», «ble.letto», «ble.notifica»,
+ * «ble.scollegato», «ble.errore».
  *
  * Tutto lo stato vive nel thread principale: i metodi della pagina e i richiami di Android ci arrivano con [principale].
  */
-@SuppressLint("MissingPermission") // ogni uso del Bluetooth passa prima da [conPermesso]
+@SuppressLint("MissingPermission") // ogni uso del Bluetooth passa prima da [PermessiBle.con]
 class BleTelefono(
     private val contesto: Context,
-    private val chiediPermessi: (permessi: Array<String>, spiegazione: String, poi: () -> Unit) -> Unit,
+    private val permessi: PermessiBle,
+    private val limite: BleDati.LimiteScansioni, // condiviso con LinkBle: per Android le ricerche sono dell'app
     private val manda: (JSONObject) -> Unit,
 ) {
     private val adattatore: BluetoothAdapter? =
@@ -51,7 +52,6 @@ class BleTelefono(
             null
         }
     private val principale = Handler(Looper.getMainLooper())
-    private val limite = BleDati.LimiteScansioni()
     private var inPrimoPiano = false
 
     private var scansione: ScanCallback? = null
@@ -128,7 +128,7 @@ class BleTelefono(
         principale.post {
             if (scansione != null) return@post errore("C'è già una ricerca in corso.")
             if (!pronto()) return@post
-            conPermesso(permessoScansione()) { avviaScansione(BleDati.durata(ms)) }
+            conPermesso(permessi.scansione()) { avviaScansione(BleDati.durata(ms)) }
         }
     }
 
@@ -171,7 +171,7 @@ class BleTelefono(
             // passiva e a consumo medio: il telefono ascolta gli annunci, non chiede niente ai dispositivi
             scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), richiamo)
         } catch (e: SecurityException) {
-            return errore(negato())
+            return errore(permessi.negato())
         } catch (e: IllegalStateException) {
             return errore(SPENTO)
         }
@@ -218,7 +218,7 @@ class BleTelefono(
             val a = addr?.trim()?.uppercase().orEmpty()
             if (!BluetoothAdapter.checkBluetoothAddress(a)) return@post errore("Indirizzo Bluetooth non valido.")
             if (!pronto()) return@post
-            conPermesso(permessoCollegamento()) { collegaOra(a) }
+            conPermesso(permessi.collegamento()) { collegaOra(a) }
         }
     }
 
@@ -233,7 +233,7 @@ class BleTelefono(
         val g = try {
             a.getRemoteDevice(addr).connectGatt(contesto, false, richiami, BluetoothDevice.TRANSPORT_LE)
         } catch (e: SecurityException) {
-            return errore(negato())
+            return errore(permessi.negato())
         } catch (e: IllegalArgumentException) {
             return errore("Indirizzo Bluetooth non valido.")
         }
@@ -454,34 +454,8 @@ class BleTelefono(
 
     // ---------------- permessi ----------------
 
-    private fun permessoScansione(): String =
-        if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_SCAN else Manifest.permission.ACCESS_FINE_LOCATION
-
-    private fun permessoCollegamento(): String? =
-        if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT else null // BLUETOOTH è già concesso
-
     // un solo dialogo per ricerca e collegamento: su Android 12+ sono lo stesso permesso «Dispositivi nelle vicinanze»
-    private fun conPermesso(permesso: String?, poi: () -> Unit) {
-        if (permesso == null || concesso(permesso)) return poi()
-        val (tutti, spiegazione) = if (Build.VERSION.SDK_INT >= 31) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) to
-                "Per cercare i dispositivi Bluetooth vicini e leggerne i dati, Android chiede il permesso «Dispositivi nelle vicinanze». " +
-                "L'app non usa la posizione e non manda niente in rete."
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION) to
-                "Su questa versione di Android, per cercare i dispositivi Bluetooth vicini serve il permesso di posizione. " +
-                "L'app non usa la posizione e non manda niente in rete."
-        }
-        chiediPermessi(tutti, spiegazione) { if (concesso(permesso)) poi() else errore(negato()) }
-    }
-
-    private fun concesso(p: String) = ContextCompat.checkSelfPermission(contesto, p) == PackageManager.PERMISSION_GRANTED
-
-    private fun negato(): String = if (Build.VERSION.SDK_INT >= 31) {
-        "Permesso negato: senza «Dispositivi nelle vicinanze» l'app non può usare il Bluetooth. Puoi concederlo nelle impostazioni dell'app."
-    } else {
-        "Permesso negato: su questa versione di Android la ricerca Bluetooth richiede il permesso di posizione. Puoi concederlo nelle impostazioni dell'app."
-    }
+    private fun conPermesso(permesso: String?, poi: () -> Unit) = permessi.con(permesso, ::errore, poi)
 
     private fun pronto(): Boolean {
         when (stato()) {

@@ -411,6 +411,15 @@ class PolpoTools(ToolBase):
         if client is None or not self.connected:
             self.need_polpo()
             return
+        if getattr(client.transport, "via", "") == "ble":
+            self.say(
+                tr(
+                    "Il firmware si aggiorna solo con il cavo USB: scollega il Bluetooth e collega il Polpo via USB.",
+                    "The firmware can only be updated over the USB cable: disconnect Bluetooth and connect the Polpo via USB.",
+                ),
+                True,
+            )
+            return
         port = getattr(client.transport, "port", "")
         if not common.confirm_sensitive(self, tr("Aggiornare il firmware?", "Update the firmware?"), tr("Il Polpo si riavvierà. Non scollegarlo durante la scrittura.", "The Polpo will restart. Do not unplug it while writing.")):
             return

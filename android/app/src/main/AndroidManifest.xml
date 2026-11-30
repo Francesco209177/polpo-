@@ -17,9 +17,11 @@
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!--
-      Bluetooth LE del telefono: ricerca passiva, lettura e notifiche. Da Android 12 il permesso «Dispositivi nelle
-      vicinanze», chiesto la prima volta che una pagina cerca un dispositivo, mai per la posizione; fino ad Android 11
-      Android chiede invece il permesso di posizione per la ricerca (l'app non usa la posizione).
+      Bluetooth LE del telefono: ricerca passiva, lettura e notifiche; per il Polpo via Bluetooth anche l'abbinamento
+      (con il codice mostrato sul Polpo) e la scrittura delle righe di Polpo Link, solo sul servizio del Polpo. Da
+      Android 12 il permesso «Dispositivi nelle vicinanze», chiesto la prima volta che una pagina cerca un dispositivo,
+      mai per la posizione; fino ad Android 11 Android chiede invece il permesso di posizione per la ricerca (l'app non
+      usa la posizione) e BLUETOOTH_ADMIN serve all'abbinamento.
     -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"

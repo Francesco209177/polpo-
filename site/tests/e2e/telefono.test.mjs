@@ -134,8 +134,10 @@ test("Telefono: Bluetooth, ricerca, un dispositivo autorizzato, collegamento e l
   await pagina.waitForSelector("#m-bluetooth pre >> text=/2a19.*: 57/");
   await pagina.click("#m-bluetooth button:text-is('Scollega')");
   await pagina.waitForSelector("#m-bluetooth pre >> text=Scollegato");
-  // niente scritture Bluetooth, mai
+  // niente scritture sui dispositivi Bluetooth generici, mai (le righe per il Polpo hanno i loro metodi linkBle*,
+  // provati in link_ble.test.mjs), e il modulo Bluetooth non li usa
   assert.equal((await finto(pagina, () => window.__nativoFinto.chiamate.filter((c) => /scriv/i.test(c[0]) && c[0].startsWith("ble")))).length, 0);
+  assert.equal((await finto(pagina, () => window.__nativoFinto.chiamate.filter((c) => c[0].startsWith("linkBle")))).length, 0);
   assert.deepEqual(problemi, []);
   await contesto.close();
 });

@@ -20,7 +20,8 @@ const ora = () => new Date().toTimeString().slice(0, 8);
 
 /** Il cavo OTG porta una sola porta seriale per volta: il Polpo collegato via USB, la console o il Bridge. */
 export function portaOtgOccupata(ctx, chi) {
-  if (ctx.collegato() && !ctx.simulato) return "Il cavo USB è già usato dal Polpo: scollegalo prima (una porta per volta).";
+  // il Polpo via Bluetooth (o virtuale) lascia libero il cavo
+  if (ctx.collegato() && (ctx.cavoUsatoDalPolpo ? ctx.cavoUsatoDalPolpo() : !ctx.simulato)) return "Il cavo USB è già usato dal Polpo: scollegalo prima (una porta per volta).";
   if (ctx.portaOtg && ctx.portaOtg !== chi) return `La porta USB è già aperta da: ${ctx.portaOtg}. Chiudila prima.`;
   return "";
 }

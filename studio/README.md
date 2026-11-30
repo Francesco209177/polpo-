@@ -1,7 +1,8 @@
 # Polpo Studio
 
-Il programma per PC del **Polpo** (M5Stack Cardputer con il firmware Polpo). Comanda il Polpo via USB
-e i lettori esterni economici: radio 433 MHz, NFC, RFID 125 kHz, infrarossi, GPIO, Bluetooth, USB, iButton.
+Il programma per PC del **Polpo** (M5Stack Cardputer con il firmware Polpo). Comanda il Polpo con il cavo USB
+o via Bluetooth (firmware 0.6.0 o più recente, computer abbinato al Polpo; *Sperimentale*) e i lettori esterni
+economici: radio 433 MHz, NFC, RFID 125 kHz, infrarossi, GPIO, Bluetooth, USB, iButton.
 
 Ogni funzione mostra, calcolato dal vivo, se è:
 
@@ -73,7 +74,8 @@ QT_QPA_PLATFORM=offscreen python -m pytest
 
 I test confrontano il protocollo Python con quello del firmware (`polpo/test/golden/link_pure.jsonl`
 e la tabella dei comandi in `link_proto.cpp`), provano il client contro il Polpo virtuale anche
-attraverso una vera porta seriale finta (pty) e aprono l'interfaccia in modalità offscreen.
+attraverso una vera porta seriale finta (pty) e un client Bluetooth finto (Polpo Link via Bluetooth), e aprono
+l'interfaccia in modalità offscreen.
 
 ## Struttura
 
@@ -81,7 +83,7 @@ attraverso una vera porta seriale finta (pty) e aprono l'interfaccia in modalit�
 polpo_studio/
   app/        finestra, dashboard, pagine dei moduli, impostazioni, temi, icone, mascotte
   core/       modello delle capacità, catalogo moduli e hardware, impostazioni, lingue, registro, eventi
-  devices/    trasporto seriale, client Polpo Link, Polpo virtuale, gestore del collegamento
+  devices/    trasporti (seriale, Bluetooth, Polpo virtuale), client Polpo Link, gestore del collegamento
   protocols/  Polpo Link (copia del firmware), NDEF
   security/   cassaforte, registro con catena HMAC, modalità laboratorio, backup .polpobak
   resources/  file della microSD del Polpo virtuale (uguali al modello in polpo/sd_template)

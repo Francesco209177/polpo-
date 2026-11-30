@@ -26,6 +26,9 @@ DEFAULTS: dict[str, Any] = {
     "notifications": True,
     "ping_interval_s": 10,
     "last_port": "",
+    "last_ble_address": "",  # ultimo Polpo collegato via Bluetooth (indirizzo)
+    "last_ble_name": "",  # e il suo nome (Polpo-XXXX)
+    "last_via": "usb",  # "usb" oppure "ble": la scheda proposta da «Collega il Polpo»
     "declared_hardware": {},  # id hardware -> True se l'utente dice che è collegato
     "virtual_confirm_dialog": True,  # le conferme del Polpo virtuale appaiono come finestra
     "dashboard_cards": ["polpo", "notifications", "hardware", "functions", "favorites", "activity"],
@@ -71,6 +74,8 @@ class Settings:
             self._data["theme"] = DEFAULTS["theme"]
         if self._data["language"] not in ("it", "en"):
             self._data["language"] = "it"
+        if self._data["last_via"] not in ("usb", "ble"):
+            self._data["last_via"] = DEFAULTS["last_via"]
 
     def get(self, key: str) -> Any:
         with self._lock:

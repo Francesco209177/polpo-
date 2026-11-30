@@ -130,13 +130,17 @@ def _window() -> None:
 def _modules() -> None:
     import cryptography  # noqa: F401
     import serial  # noqa: F401
+    from bleak.exc import BleakGATTProtocolError
 
     from ..core.catalog import all_capabilities
     from ..core.hardware import SPECS
+    from ..devices.link_ble import spiega_errore_ble
 
     for _m, c in all_capabilities():
         for r in c.routes:
             assert all(h in SPECS for h in r.hardware)
+    # Polpo via Bluetooth: bleak è nel pacchetto e i suoi errori diventano istruzioni (codice di 6 cifre)
+    assert "6" in spiega_errore_ble(BleakGATTProtocolError(0x05))
 
 
 CHECKS: list[tuple[str, Callable[[], None]]] = [

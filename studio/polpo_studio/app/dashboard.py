@@ -129,6 +129,14 @@ class DashboardPage(QWidget):
         self.btn_usb = QPushButton(tr("Collega via USB…", "Connect via USB…"))
         self.btn_usb.setProperty("primary", "true")
         self.btn_usb.clicked.connect(self.actions["connect_usb"])
+        self.btn_ble = QPushButton(tr("Collega via Bluetooth…", "Connect via Bluetooth…"))
+        self.btn_ble.setToolTip(
+            tr(
+                "Senza cavo: il computer deve essere abbinato al Polpo (firmware 0.6.0 o più recente).",
+                "Without a cable: the computer must be paired with the Polpo (firmware 0.6.0 or later).",
+            )
+        )
+        self.btn_ble.clicked.connect(self.actions["connect_ble"])
         self.btn_virtual = QPushButton(tr("Usa il Polpo virtuale", "Use the virtual Polpo"))
         self.btn_virtual.setToolTip(tr("Un Polpo SIMULATO per provare il programma senza hardware.", "A SIMULATED Polpo to try the program without hardware."))
         self.btn_virtual.clicked.connect(self.actions["connect_virtual"])
@@ -136,7 +144,7 @@ class DashboardPage(QWidget):
         self.btn_refresh.clicked.connect(self.actions["refresh"])
         self.btn_disconnect = QPushButton(tr("Scollega", "Disconnect"))
         self.btn_disconnect.clicked.connect(self.actions["disconnect"])
-        for b in (self.btn_usb, self.btn_virtual, self.btn_refresh, self.btn_disconnect):
+        for b in (self.btn_usb, self.btn_ble, self.btn_virtual, self.btn_refresh, self.btn_disconnect):
             row.addWidget(b)
         row.addStretch(1)
         c.body.addLayout(row)
@@ -235,10 +243,15 @@ class DashboardPage(QWidget):
                 if sd.get("ok")
                 else tr("microSD assente", "no microSD")
             )
+            via = {
+                "ble": tr("Collegamento: Bluetooth", "Link: Bluetooth"),
+                "usb": tr("Collegamento: cavo USB", "Link: USB cable"),
+            }.get(dev.via, "")
             self.polpo_details.setText(
                 tr("Scheda: {b} · Firmware: {f}", "Board: {b} · Firmware: {f}", b=info.get("board", "?"), f=info.get("firmware", "?"))
                 + "\n"
                 + sd_text
+                + (f"\n{via}" if via else "")
             )
             self.battery.setVisible(True)
             self.battery.setValue(int(info.get("battery", 0)))
@@ -264,6 +277,7 @@ class DashboardPage(QWidget):
             self.budget.setVisible(False)
         busy = bool(self.phase_text)
         self.btn_usb.setEnabled(not busy)
+        self.btn_ble.setEnabled(not busy)
         self.btn_virtual.setEnabled(not busy)
         self.btn_refresh.setEnabled(dev.connected and not busy)
         self.btn_disconnect.setEnabled(dev.client is not None or busy)

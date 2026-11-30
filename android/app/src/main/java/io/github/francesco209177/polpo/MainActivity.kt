@@ -44,8 +44,10 @@ import java.io.IOException
  * Cosa può fare la pagina oltre a una pagina web qualsiasi (oggetto «PolpoNativo» in JavaScript, descritto in
  * android/PONTE.md): salvare un file dove scegli tu, con il selettore di Android; parlare con i dispositivi USB
  * collegati con un cavo OTG; leggere i tag NFC e scrivere link o testi sui propri; cercare dispositivi Bluetooth LE e
- * leggerne le caratteristiche; trasmettere con l'emettitore infrarosso, se il telefono ne ha uno. Ogni accesso
- * chiede prima il permesso di Android. Niente rete, niente emulazione di carte, niente annunci né scritture Bluetooth.
+ * leggerne le caratteristiche; parlare con il Polpo via Bluetooth (Polpo Link, abbinato con il codice mostrato sul
+ * Polpo); trasmettere con l'emettitore infrarosso, se il telefono ne ha uno. Ogni accesso chiede prima il permesso di
+ * Android. Niente rete, niente emulazione di carte, niente annunci Bluetooth; l'unica scrittura Bluetooth sono le righe
+ * di Polpo Link verso il servizio del Polpo.
  */
 class MainActivity : ComponentActivity() {
 
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var seriale: Seriale
     private lateinit var nfc: NfcTelefono
     private lateinit var ble: BleTelefono
+    private lateinit var link: LinkBle
     private lateinit var ir: Infrarossi
 
     // file da salvare in attesa che si scelga dove (uno per volta)
@@ -168,8 +171,13 @@ class MainActivity : ComponentActivity() {
         seriale.avvia()
         nfc = NfcTelefono(this) { evento -> mandaAllaPagina(evento) }
         nfc.avvia()
-        ble = BleTelefono(this, ::chiediPermessi) { evento -> mandaAllaPagina(evento) }
+        // le ricerche Bluetooth sono contate per tutta l'app (Android ne permette 5 ogni 30 s)
+        val permessiBle = PermessiBle(this, ::chiediPermessi)
+        val ricerche = BleDati.LimiteScansioni()
+        ble = BleTelefono(this, permessiBle, ricerche) { evento -> mandaAllaPagina(evento) }
         ble.avvia()
+        link = LinkBle(this, permessiBle, ricerche) { evento -> mandaAllaPagina(evento) }
+        link.avvia()
         ir = Infrarossi(this)
         webView.addJavascriptInterface(Ponte(), "PolpoNativo")
 
@@ -204,12 +212,15 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         nfc.riprendi()
         ble.riprendi()
+        link.riprendi()
     }
 
-    // in pausa: niente lettura NFC né ricerca Bluetooth (riprendono da sé al ritorno, se la pagina le aveva chieste)
+    // in pausa: niente lettura NFC né ricerca Bluetooth (riprendono da sé al ritorno, se la pagina le aveva chieste);
+    // i collegamenti Bluetooth restano, finché l'app non si chiude
     override fun onPause() {
         nfc.pausa()
         ble.pausa()
+        link.pausa()
         super.onPause()
     }
 
@@ -217,6 +228,7 @@ class MainActivity : ComponentActivity() {
         seriale.ferma()
         nfc.ferma()
         ble.ferma()
+        link.ferma()
         attesePermessi.clear() // la pagina non c'è più: nessuno aspetta la risposta
         permessoInAttesa?.deny()
         sceltaFile?.onReceiveValue(null)
@@ -404,6 +416,21 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun bleScollega() = ble.scollega()
+
+        /** Cerca i Polpo con il Link via Bluetooth acceso per [ms] millisecondi (al massimo 10 s); evento «linkble.trovati». */
+        @JavascriptInterface
+        fun linkBleCerca(ms: Int) = link.cerca(ms)
+
+        /** Apre Polpo Link con il Polpo [addr] (abbinandolo la prima volta); evento «link.aperto» o «link.errore». */
+        @JavascriptInterface
+        fun linkBleApri(addr: String?) = link.apri(addr)
+
+        /** Manda al Polpo i byte (base64) di una riga; false se il collegamento non è aperto o la coda è piena. */
+        @JavascriptInterface
+        fun linkBleScrivi(base64: String?): Boolean = base64 != null && link.scrivi(base64)
+
+        @JavascriptInterface
+        fun linkBleChiudi() = link.chiudi()
 
         /** Trasmette con l'emettitore infrarosso: [tempi] = JSON di durate in µs, impulso per primo. */
         @JavascriptInterface

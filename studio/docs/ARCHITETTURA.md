@@ -5,7 +5,7 @@ polpo_studio/
   app/          interfaccia Qt (PySide6): finestra, Home, pagine dei moduli, impostazioni, sicurezza, temi, icone
     tools/      strumenti di ogni modulo (registrati in TOOL_FACTORIES)
   core/         modello delle capacità, catalogo moduli e hardware, impostazioni, lingue, registro, eventi, app
-  devices/      trasporti (seriale, Polpo virtuale), client Polpo Link, gestore del Polpo, Polpo Bridge,
+  devices/      trasporti (seriale, Bluetooth `link_ble`, Polpo virtuale), client Polpo Link, gestore del Polpo, Polpo Bridge,
                 Bluetooth (bleak), elenco USB/HID, PC/SC, console seriale, firmware/esptool,
                 firmware simulato (firmware_sim: il firmware vero in WebAssembly, per gli script)
   protocols/    formati puri e testabili: Polpo Link, NDEF, Type 2, .ir, .sub, RFID 125 kHz, 1-Wire,
@@ -27,6 +27,9 @@ tests/          pytest e pytest-qt
   aggiorna l'hardware con `info.modules` e pubblica eventi sul bus. `PolpoLinkClient` mette le richieste in coda,
   una alla volta, riprova su `busy`, manda `ping` ogni 10 s, trasferisce file a blocchi con CRC32.
 * **Thread.** Lettura seriale e Polpo virtuale girano in thread propri; Bluetooth in un ciclo asyncio dedicato.
+  Il Polpo Link via Bluetooth (`devices/link_ble.py`) ha un ciclo asyncio per collegamento: le notifiche vanno in una
+  coda e un thread «lettore» le riunisce in righe, così il client può scrivere (pezzi da MTU − 3, uno alla volta con
+  risposta) mentre riceve senza bloccare bleak.
   `GuiBridge` riporta eventi e risultati nel thread di Qt (segnali in coda): i widget non si toccano mai da
   altri thread.
 * **Polpo virtuale.** Usa lo stesso `preprocess` del firmware (copia Python verificata con i casi golden) e

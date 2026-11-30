@@ -1,5 +1,6 @@
 // Trasporti per Polpo Link: le righe vanno e vengono dal Polpo vero (cavo USB, tramite l'app per Android o Web
-// Serial del browser) oppure dal Polpo virtuale, cioè il firmware vero eseguito qui dentro (SIMULATO).
+// Serial del browser; Bluetooth, tramite l'app per Android) oppure dal Polpo virtuale, cioè il firmware vero eseguito
+// qui dentro (SIMULATO).
 
 import { DivisoreRighe, RIGA_IN_ARRIVO_MAX, testoRiga, base64, daBase64 } from "./proto.js";
 import { ErroreTrasporto } from "./client.js";
@@ -118,6 +119,101 @@ export class TrasportoAndroid {
     if (this._smetti) this._smetti();
     try { this.nativo.serialeChiudi(); } catch { /* già chiusa */ }
   }
+}
+
+/**
+ * Il Polpo vero via Bluetooth (Polpo Link sul servizio GATT del Polpo, dalla 0.6), tramite l'app per Android. Le righe
+ * sono le stesse del cavo: l'app le spezza alla MTU e le manda un pezzo alla volta; quelle del Polpo arrivano a pezzi con
+ * «link.dati» (base64) e si riuniscono qui fino a «\n». La prima volta l'apertura chiede l'abbinamento: Android mostra
+ * la sua finestra, in cui si scrive il codice di 6 cifre che compare sullo schermo del Polpo.
+ */
+export class TrasportoAndroidBle {
+  constructor(dispositivo, nativo = globalThis.PolpoNativo) {
+    this.dispositivo = dispositivo; // {nome, addr, rssi, abbinato}
+    this.nativo = nativo;
+    this.simulato = false;
+    this.via = "bluetooth";
+    this.nome = dispositivo.nome || "Polpo (Bluetooth)";
+    this.mtu = 0;
+    this._aperto = false;
+    this._annulla = null;
+  }
+
+  apri(suRiga, suChiusura) {
+    const leggi = lettoreRighe(suRiga);
+    return new Promise((risolvi, rifiuta) => {
+      let attesa = true;
+      const fine = (errore) => {
+        attesa = false;
+        this._annulla = null;
+        if (errore) { if (this._smetti) this._smetti(); rifiuta(errore); } else risolvi();
+      };
+      // chiudi() durante l'apertura (abbinamento in corso): l'app annulla senza eventi, la promessa finisce qui
+      this._annulla = () => { if (attesa) fine(new ErroreTrasporto("collegamento Bluetooth annullato")); };
+      this._smetti = ascoltaNativo((ev) => {
+        if (ev.tipo === "link.aperto" && attesa) {
+          this._aperto = true;
+          this.mtu = Number(ev.mtu) || 0;
+          if (ev.nome) this.nome = String(ev.nome);
+          fine(null);
+        } else if (ev.tipo === "link.errore" && attesa) {
+          fine(new ErroreTrasporto(ev.messaggio || "collegamento Bluetooth non riuscito"));
+        } else if (ev.tipo === "link.dati" && this._aperto) {
+          const dati = daBase64(ev.dati || "");
+          if (dati) leggi(dati);
+        } else if (ev.tipo === "link.chiuso" && this._aperto) {
+          this._aperto = false;
+          if (this._smetti) this._smetti();
+          suChiusura(ev.motivo === "scollegato" ? "scollegato" : "porta chiusa");
+        }
+      });
+      this.nativo.linkBleApri(String(this.dispositivo.addr));
+    });
+  }
+
+  scriviRiga(riga) {
+    if (!this._aperto) throw new ErroreTrasporto("collegamento Bluetooth chiuso");
+    const dati = new Uint8Array(riga.length + 1);
+    dati.set(riga);
+    dati[riga.length] = 0x0a;
+    if (!this.nativo.linkBleScrivi(base64(dati))) throw new ErroreTrasporto("scrittura via Bluetooth non riuscita");
+  }
+
+  async chiudi() {
+    this._aperto = false;
+    if (this._smetti) this._smetti();
+    if (this._annulla) this._annulla();
+    try { this.nativo.linkBleChiudi(); } catch { /* già chiuso */ }
+  }
+}
+
+/** Il Polpo via Bluetooth si può usare: l'app per Android (dalla 0.6) offre i metodi linkBle*. */
+export function bluetoothLinkDisponibile(nativo = globalThis.PolpoNativo) {
+  return !!nativo && typeof nativo.linkBleCerca === "function" && typeof nativo.linkBleApri === "function";
+}
+
+/**
+ * Cerca i Polpo con «Polpo via Bluetooth» acceso: [{nome, addr, rssi, abbinato}], i più vicini per primi. Fallisce con
+ * ErroreTrasporto (permesso negato, Bluetooth spento, troppe ricerche…), con il messaggio dell'app.
+ */
+export function cercaPolpoBluetooth(ms = 4000, nativo = globalThis.PolpoNativo) {
+  return new Promise((risolvi, rifiuta) => {
+    const smetti = ascoltaNativo((ev) => {
+      if (ev.tipo === "linkble.trovati") { smetti(); risolvi(Array.isArray(ev.dispositivi) ? ev.dispositivi : []); }
+      else if (ev.tipo === "linkble.errore") { smetti(); rifiuta(new ErroreTrasporto(ev.messaggio || "ricerca non riuscita")); }
+    });
+    nativo.linkBleCerca(ms);
+  });
+}
+
+/** Il segnale a parole, per l'elenco dei Polpo trovati. */
+export function testoSegnale(rssi) {
+  const r = Number(rssi);
+  if (!Number.isFinite(r)) return "sconosciuto";
+  if (r >= -60) return "ottimo";
+  if (r >= -72) return "buono";
+  if (r >= -85) return "debole";
+  return "molto debole";
 }
 
 /** I dispositivi USB seriali collegati al telefono (vuoto fuori dall'app per Android). */

@@ -1,11 +1,14 @@
-// Polpo Studio nell'app per Android: collegamento al Polpo (cavo USB o Polpo virtuale) e moduli.
+// Polpo Studio nell'app per Android: collegamento al Polpo (cavo USB, Bluetooth o Polpo virtuale) e moduli.
 // Le regole sono quelle del programma per PC: conferme sullo schermo del Polpo, modalità laboratorio per trasmettere
 // e scrivere, stati delle funzioni sempre a parole, niente di finto presentato come vero.
 
 import { CATALOGO } from "./catalogo-dati.js";
 import { presenze, valuta, nomiHardware, funzione, statoTelefono } from "./catalogo.js";
 import { ClientLink, ErroreLink, STATO as LINK } from "./link/client.js";
-import { TrasportoVirtuale, TrasportoAndroid, TrasportoWebSerial, dispositiviAndroid, ascoltaNativo } from "./link/trasporti.js";
+import {
+  TrasportoVirtuale, TrasportoAndroid, TrasportoAndroidBle, TrasportoWebSerial, dispositiviAndroid, ascoltaNativo,
+  bluetoothLinkDisponibile, cercaPolpoBluetooth, testoSegnale,
+} from "./link/trasporti.js";
 import { PolpoVirtuale } from "./virtuale.js";
 import { Registro } from "./registro.js";
 import { h, distintivo, sostituisci } from "./ui.js";
@@ -42,6 +45,7 @@ const ctx = {
   client: null,
   info: {},
   simulato: false,
+  via: null, // come è collegato il Polpo: "usb", "bluetooth" o "virtuale"
   virtuale: null,
   registro: new Registro(),
   impostazioni: leggiImpostazioni(),
@@ -57,6 +61,11 @@ const ctx = {
 
   collegato() {
     return !!this.client && this.client.stato === LINK.COLLEGATO;
+  },
+
+  /** Il cavo USB OTG è occupato dal Polpo (collegato con il cavo: via Bluetooth o virtuale il cavo resta libero). */
+  cavoUsatoDalPolpo() {
+    return !!this.client && !this.simulato && this.via === "usb";
   },
 
   valuta(id) {
@@ -83,7 +92,7 @@ const ctx = {
   aggiorna() {
     this.telefono = statoTelefono();
     this.hw = presenze({
-      polpo: this.collegato() ? { simulato: this.simulato, moduli: this.info.modules || {} } : null,
+      polpo: this.collegato() ? { simulato: this.simulato, via: this.via, moduli: this.info.modules || {} } : null,
       dichiarati: this.impostazioni.dichiarati,
       catalogo: CATALOGO,
       telefono: this.telefono,
@@ -159,13 +168,18 @@ function aggiornaScheda(s) {
 const statoEl = $("st-stato");
 function mostraStato() {
   const c = ctx.client;
-  const tipo = ctx.simulato ? "Polpo virtuale (SIMULATO)" : "Polpo vero";
+  const bt = !!c && ctx.via === "bluetooth";
+  const tipo = ctx.simulato ? "Polpo virtuale (SIMULATO)" : bt ? `Polpo vero «${c.trasporto.nome}» via Bluetooth` : "Polpo vero";
   let testo = "Nessun Polpo collegato.";
   if (c) {
-    if (c.stato === LINK.APERTO) testo = `${tipo}: porta aperta, collegamento non attivo.`;
+    if (c.stato === LINK.CHIUSO) {
+      testo = bt ? `${tipo}: collegamento in corso… La prima volta Android chiede il codice mostrato sullo schermo del Polpo.` : `${tipo}: apro il collegamento…`;
+    }
+    if (c.stato === LINK.APERTO) testo = `${tipo}: ${bt ? "Bluetooth aperto" : "porta aperta"}, collegamento non attivo.`;
     if (c.stato === LINK.ATTESA) testo = `${tipo}: accetta il collegamento sullo schermo del Polpo (scegli «Sì»).`;
     if (c.stato === LINK.COLLEGATO) {
-      testo = `Collegato al ${tipo} · firmware ${ctx.info.firmware || "?"}`;
+      testo = bt ? `Collegato via Bluetooth al Polpo vero «${c.trasporto.nome}» · firmware ${ctx.info.firmware || "?"}`
+        : `Collegato al ${tipo} · firmware ${ctx.info.firmware || "?"}`;
       if (!c.risponde) testo += " · non risponde";
     }
   }
@@ -179,6 +193,7 @@ function mostraStato() {
 async function collegaCon(trasporto) {
   if (ctx.client) await scollega(false);
   ctx.simulato = !!trasporto.simulato;
+  ctx.via = trasporto.via || (trasporto.simulato ? "virtuale" : "usb");
   const c = new ClientLink(trasporto, {
     intervalloPing: ctx.impostazioni.intervalloPing * 1000,
     suEvento: (ev, dati) => { for (const f of ctx._eventi.get(ev) || []) f(dati); },
@@ -186,6 +201,9 @@ async function collegaCon(trasporto) {
       if (stato === LINK.CHIUSO && ctx.client === c) {
         ctx.client = null;
         ctx.registro.aggiungi("polpo", `Collegamento chiuso: ${perche}.`, "avviso", ctx.simulato);
+        if (perche === "scollegato" && ctx.via === "bluetooth") {
+          ctx.avvisa("Il Polpo via Bluetooth si è scollegato: è spento, lontano o con «Polpo via Bluetooth» spento?", "avviso");
+        }
       }
       if (stato === LINK.APERTO && perche === "chiuso sul Polpo") ctx.avvisa("Il Polpo ha chiuso il collegamento.", "avviso", "polpo");
       mostraStato();
@@ -194,11 +212,21 @@ async function collegaCon(trasporto) {
   });
   ctx.client = c;
   $("st-scelta").hidden = true;
+  mostraStato(); // durante l'apertura (abbinamento compreso) «Scollega» la annulla
+  if (ctx.via === "bluetooth") {
+    ctx.avvisa(trasporto.dispositivo.abbinato
+      ? "Mi collego al Polpo via Bluetooth…"
+      : "Abbinamento: se Android chiede un codice, scrivi quello di 6 cifre che compare sullo schermo del Polpo (in Impostazioni › Polpo via Bluetooth › Abbina un dispositivo).");
+  }
   try {
     await c.apri();
     await c.sonda();
     await stretta();
   } catch (e) {
+    if (ctx.client !== c) { // annullato con «Scollega», o c'è già un altro collegamento
+      if (!ctx.client) ctx.avvisa("Collegamento annullato.");
+      return;
+    }
     ctx.avvisa(ctx.testoErrore(e), "errore", "polpo");
     if (c.stato !== LINK.APERTO) await scollega(false);
   }
@@ -209,8 +237,9 @@ async function stretta() {
   const c = ctx.client;
   ctx.avvisa("Sullo schermo del Polpo scegli «Sì» per accettare il collegamento.");
   ctx.info = await c.hello();
-  ctx.registro.aggiungi("polpo", `Collegato al ${ctx.simulato ? "Polpo virtuale" : "Polpo"} (firmware ${ctx.info.firmware}).`, "ok", ctx.simulato);
-  ctx.avvisa("Collegato.", "ok");
+  const via = ctx.via === "bluetooth" ? " via Bluetooth" : "";
+  ctx.registro.aggiungi("polpo", `Collegato al ${ctx.simulato ? "Polpo virtuale" : "Polpo"}${via} (firmware ${ctx.info.firmware}).`, "ok", ctx.simulato);
+  ctx.avvisa(`Collegato${via}.`, "ok");
   mostraStato();
   ctx.aggiorna();
 }
@@ -246,6 +275,50 @@ function elencoUsb() {
     h("button", { type: "button", class: "btn btn-ghost", onclick: () => collegaCon(new TrasportoAndroid(x)) }, "Collega"))));
 }
 
+// ---- il Polpo via Bluetooth (app per Android dalla 0.6) ----
+
+let cercaBle = false; // una ricerca alla volta
+let polpiBle = null; // i Polpo dell'ultima ricerca
+let erroreBle = "";
+function elencoBle() {
+  const lista = $("st-ble");
+  if (!bluetoothLinkDisponibile()) {
+    sostituisci(lista, h("li", { class: "small" }, "Il Polpo via Bluetooth si usa dall'app per Android (versione 0.6 o successiva)."));
+    $("st-ble-cerca").hidden = true;
+    return;
+  }
+  $("st-ble-cerca").hidden = false;
+  $("st-ble-cerca").disabled = cercaBle;
+  if (cercaBle) sostituisci(lista, h("li", { class: "small" }, "Cerco i Polpo vicini…"));
+  else if (erroreBle) sostituisci(lista, h("li", { class: "small" }, erroreBle));
+  else if (polpiBle === null) sostituisci(lista);
+  else if (!polpiBle.length) {
+    sostituisci(lista, h("li", { class: "small" }, "Nessun Polpo trovato. Sul Polpo accendi Impostazioni › Polpo via Bluetooth, tienilo vicino e riprova."));
+  } else {
+    sostituisci(lista, polpiBle.map((x) => h("li", { dataset: { addr: x.addr } },
+      h("span", {}, `${x.nome || "Polpo"} · segnale ${testoSegnale(x.rssi)} (${x.rssi} dBm) · abbinato: ${x.abbinato ? "sì" : "no"}`), " ",
+      h("button", { type: "button", class: "btn btn-ghost", onclick: () => collegaCon(new TrasportoAndroidBle(x)) }, "Collega"))));
+  }
+}
+
+async function cercaPolpoBle() {
+  if (cercaBle || !bluetoothLinkDisponibile()) return;
+  cercaBle = true;
+  erroreBle = "";
+  elencoBle();
+  try {
+    polpiBle = await cercaPolpoBluetooth(4000);
+  } catch (e) {
+    polpiBle = null;
+    erroreBle = e.message || String(e);
+  }
+  cercaBle = false;
+  elencoBle();
+  if (erroreBle) ctx.avvisa(erroreBle, "errore");
+  else if (polpiBle.length) ctx.avvisa(polpiBle.length === 1 ? "Un Polpo trovato via Bluetooth." : `${polpiBle.length} Polpo trovati via Bluetooth.`);
+  else ctx.avvisa("Nessun Polpo trovato via Bluetooth.", "avviso");
+}
+
 async function avviaVirtuale() {
   $("st-virt").hidden = false;
   if (!ctx.virtuale) {
@@ -271,9 +344,11 @@ $("st-collega").addEventListener("click", () => {
   }
   $("st-scelta").hidden = !$("st-scelta").hidden;
   elencoUsb();
+  elencoBle();
 });
 $("st-scollega").addEventListener("click", () => scollega(true));
 $("st-usb-cerca").addEventListener("click", elencoUsb);
+$("st-ble-cerca").addEventListener("click", cercaPolpoBle);
 $("st-virtuale").addEventListener("click", avviaVirtuale);
 $("st-webserial").addEventListener("click", async () => {
   try {

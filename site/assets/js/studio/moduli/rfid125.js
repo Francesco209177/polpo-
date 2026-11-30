@@ -44,7 +44,7 @@ export function crea(ctx) {
   let parser = null;
   const infoRdm = h("p", { class: "small" });
   const avviaRdm = async () => {
-    if (ctx.client && !ctx.simulato) { ctx.avvisa("La porta USB è usata dal Polpo: scollegalo prima.", "errore"); return; }
+    if (ctx.cavoUsatoDalPolpo ? ctx.cavoUsatoDalPolpo() : ctx.client && !ctx.simulato) { ctx.avvisa("La porta USB è usata dal Polpo: scollegalo prima.", "errore"); return; }
     const scelta = opzioniPorte(porte).find((p) => String(p.id) === porte.value) || opzioniPorte(porte)[0];
     if (!scelta) { ctx.avvisa("Collega l'adattatore USB-seriale con il cavo OTG.", "errore"); return; }
     parser = new ParserRdm6300();

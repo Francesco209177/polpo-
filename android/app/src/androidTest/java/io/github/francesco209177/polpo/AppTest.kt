@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Sull'emulatore (in CI): l'app si apre, mostra il sito, accende il Polpo simulato con il firmware vero,
- * esegue uno script e non chiede nulla a Internet; il ponte con il telefono risponde anche senza NFC né infrarossi.
+ * esegue uno script e non chiede nulla a Internet; il ponte con il telefono risponde anche senza NFC né infrarossi,
+ * e senza un Polpo via Bluetooth non scrive niente.
  */
 @RunWith(AndroidJUnit4::class)
 class AppTest {
@@ -125,6 +126,27 @@ class AppTest {
             assertTrue(eventi.getJSONObject(1).getString("messaggio").contains("scollegato"))
             assertEquals("false", js(s, "PolpoNativo.serialeLinee(true, false)")) // nessuna porta aperta
             assertEquals("false", js(s, "PolpoNativo.serialeBaud(9600)"))
+        }
+    }
+
+    @Test
+    fun ilPolpoViaBluetoothSenzaCollegamentoNonScrive() {
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            aspetta(s, "document.readyState === 'complete'")
+            // nessun collegamento con un Polpo: nessuna riga parte
+            assertEquals("false", js(s, "PolpoNativo.linkBleScrivi('eyJpZCI6MX0K')"))
+            assertEquals("false", js(s, "PolpoNativo.linkBleScrivi(null)"))
+            js(s, "PolpoNativo.linkBleChiudi(); 1") // niente da chiudere: nessun evento
+            // un indirizzo non valido è rifiutato subito, prima di chiedere qualsiasi permesso
+            js(s, "window.__eventi = []; window.__polpoNativo = function (e) { window.__eventi.push(e) }; PolpoNativo.linkBleApri('non valido'); 1")
+            aspetta(s, "window.__eventi.some(function (e) { return e.tipo.indexOf('link') === 0 })", 10)
+            val eventi = JSONArray(stringa(js(s, "JSON.stringify(window.__eventi.filter(function (e) { return e.tipo.indexOf('link') === 0 }))")))
+            assertEquals(1, eventi.length())
+            assertEquals("link.errore", eventi.getJSONObject(0).getString("tipo"))
+            assertTrue(eventi.getJSONObject(0).getString("messaggio").contains("non valido"))
+            assertEquals("false", js(s, "PolpoNativo.linkBleScrivi('eyJpZCI6MX0K')"))
+            // per gli altri dispositivi Bluetooth il ponte non ha metodi di scrittura
+            assertEquals("\"undefined\"", js(s, "typeof PolpoNativo.bleScrivi"))
         }
     }
 

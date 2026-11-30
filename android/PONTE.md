@@ -8,8 +8,13 @@ Le pagine dell'app (WebView) parlano con il telefono solo attraverso l'oggetto J
 Regole che valgono per tutto il ponte:
 
 - ogni accesso all'hardware chiede prima il permesso di Android, al momento, con una spiegazione;
-- niente rete, niente emulazione di carte, niente annunci Bluetooth, niente scritture Bluetooth, niente invio di
-  tasti come una tastiera: il ponte non ha metodi per farlo;
+- niente rete, niente emulazione di carte, niente annunci Bluetooth, niente invio di tasti come una tastiera: il ponte
+  non ha metodi per farlo;
+- niente scritture Bluetooth, tranne le righe di **Polpo Link verso il Polpo**: solo sulla caratteristica RX del
+  servizio del Polpo (`506f6c70-6f4c-696e-6b00-000000000002`), controllata dall'app prima di ogni scrittura; ai
+  dispositivi Bluetooth generici il ponte non sa scrivere;
+- l'abbinamento Bluetooth l'app lo avvia **solo per il Polpo**, con la finestra di Android in cui la persona scrive il
+  codice mostrato sullo schermo del Polpo (che lo permette solo quando lì si apre «Abbina un dispositivo»);
 - ciò che trasmette o scrive (infrarossi, scrittura NFC, aggiornamento del firmware) lo chiede la pagina solo dopo la
   modalità laboratorio e una conferma; l'app controlla comunque i limiti scritti qui sotto.
 
@@ -68,6 +73,25 @@ Scansione passiva e, per un dispositivo scelto, solo **lettura** delle caratteri
 | `bleNotifiche(servizio, caratteristica, attive)` | eventi `ble.notifica {servizio, caratteristica, dati}` |
 | `bleScollega()` | evento `ble.scollegato {addr, motivo}` |
 
+## Polpo via Bluetooth (dalla 0.6)
+
+Polpo Link sul Bluetooth LE: le stesse righe JSON del cavo USB, sul servizio GATT del Polpo
+(`studio/docs/PROTOCOLLO_POLPO_LINK.md`, «Polpo Link via Bluetooth»). Lo usa `TrasportoAndroidBle` in
+`site/assets/js/studio/link/trasporti.js`; la sessione è quella del cavo (ping, poi `hello` con la conferma sullo
+schermo del Polpo). Codice: `LinkBle.kt` (Android) e `LinkBleDati.kt` (UUID, controllo delle scritture, pezzi, eventi).
+
+| Metodo | Risultato |
+|---|---|
+| `linkBleCerca(ms)` | `ms` tra 500 e 10 000. Cerca solo gli annunci con il servizio Polpo Link (`506f6c70-6f4c-696e-6b00-000000000001`). Evento `linkble.trovati {dispositivi: [{nome, addr, rssi, abbinato}]}` (al massimo 20, i più vicini per primi; `nome` è quello annunciato, `Polpo-XXXX`, o `""`; `abbinato` = il telefono ha già il legame) oppure `linkble.errore {messaggio}` |
+| `linkBleApri(addr)` | collegamento LE, MTU 247, servizi; se il telefono non è abbinato avvia l'abbinamento (finestra di Android con il codice di 6 cifre del Polpo) e ne aspetta l'esito; poi accende le notifiche di TX. Evento `link.aperto {nome, mtu}` oppure `link.errore {messaggio}` |
+| `linkBleScrivi(base64)` | mette in coda i byte di **una riga** (con il suo `\n`); `true` se accettati, `false` se il collegamento non è aperto, se non è base64 o se la coda supererebbe 64 KB. L'app la manda in pezzi di al massimo MTU − 3 byte, uno alla volta, con risposta (il successivo parte quando il Polpo ha risposto) |
+| `linkBleChiudi()` | chiude il collegamento: evento `link.chiuso {motivo: "porta chiusa"}`. Durante l'apertura la annulla **senza eventi** |
+
+Eventi: `link.dati {dati}` (base64, i pezzi delle righe del Polpo nell'ordine: la pagina li riunisce fino a `\n`),
+`link.chiuso {motivo: "scollegato" | "porta chiusa"}` (`scollegato`: il Polpo si è spento o allontanato, il Bluetooth
+è stato spento o una scrittura non è riuscita). Un collegamento per volta: `linkBleApri` chiude (o annulla) quello di
+prima.
+
 ## Infrarossi del telefono
 
 Solo se il telefono ha un emettitore infrarosso (pochi modelli).
@@ -76,7 +100,7 @@ Solo se il telefono ha un emettitore infrarosso (pochi modelli).
 |---|---|
 | `irTrasmetti(frequenza, tempi)` | `tempi` = JSON di durate in µs, impulso e pausa alternati, primo = impulso. Rifiutato se il telefono non ha l'emettitore, oltre 1024 durate, oltre 2 s in tutto o con frequenza fuori da 20–60 kHz. `true` se trasmesso |
 
-## Dettagli dell'app (versione 0.5)
+## Dettagli dell'app (versione 0.5, Polpo via Bluetooth dalla 0.6)
 
 Comportamenti precisi dell'app per Android, da tenere presenti nelle pagine:
 
@@ -105,8 +129,22 @@ Comportamenti precisi dell'app per Android, da tenere presenti nelle pagine:
   - Un collegamento può metterci fino a 15 s prima di «il dispositivo non risponde». `bleScollega()` manda sempre
     `ble.scollegato`. Gli UUID negli eventi sono completi e minuscoli; i metodi accettano anche le forme brevi
     (`"180F"`, `"0x2A19"`).
-  - Leggere una caratteristica cifrata può far proporre ad Android l'abbinamento: l'app non lo avvia mai e la persona
-    può rifiutarlo.
+  - Leggere una caratteristica cifrata di un dispositivo generico può far proporre ad Android l'abbinamento: per quei
+    dispositivi l'app non lo avvia mai e la persona può rifiutarlo.
+  - Le ricerche (`bleScansiona` e `linkBleCerca`) contano insieme per il limite di 5 ogni 30 s.
+- **Polpo via Bluetooth.**
+  - Stessi permessi e stesso dialogo di spiegazione del Bluetooth LE («Dispositivi nelle vicinanze», o la posizione
+    fino ad Android 11 per la ricerca). Permesso negato, Bluetooth assente o spento: `linkble.errore` o `link.errore`
+    con lo stesso messaggio di `ble.errore`.
+  - L'abbinamento parte sul collegamento LE già aperto (così Android non prova il Bluetooth classico, che il Polpo non
+    ha), dopo la lettura dei servizi. Android mostra la sua finestra; la persona scrive il codice di 6 cifre che compare
+    sul Polpo, che lo accetta solo nei 60 s dopo *Impostazioni › Polpo via Bluetooth › Abbina un dispositivo*. Fino a
+    90 s di attesa. Codice sbagliato, finestra chiusa o Polpo non pronto: `link.errore` che lo spiega.
+  - Tempi: 15 s per ogni passo dell'apertura (un errore 133 al primo collegamento si riprova da solo una volta), 5 s
+    per la MTU (poi si va avanti con 23), 10 s per la risposta a ogni pezzo scritto (poi `link.chiuso` «scollegato»).
+  - Se il Polpo ha dimenticato il legame («Dimentica gli abbinati») e il telefono no, l'app non può cancellarlo:
+    `link.errore` chiede di togliere il Polpo dai dispositivi Bluetooth del telefono e abbinarlo di nuovo.
+  - In pausa la ricerca finisce (con i Polpo trovati fin lì); il collegamento resta finché l'app non si chiude.
 - **Infrarossi.** Oltre ai limiti scritti sopra valgono le frequenze dichiarate dal telefono, se le dichiara.
   `irTrasmetti` blocca la pagina per tutta la trasmissione (al massimo 2 s).
 - **Schermo.** Durante l'aggiornamento del firmware la pagina chiede di tenere lo schermo acceso (Wake Lock, dove la

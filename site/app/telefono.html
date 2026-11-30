@@ -23,9 +23,9 @@ nav: telefono
       <ul>
         <li><span class="badge sim">Simulato</span> Il <strong>Polpo del simulatore</strong>: esegue il firmware vero, ma ciò che «trasmette» non esce dal telefono.</li>
         <li><span class="badge exp">Sperimentale</span> <strong>Polpo Onde</strong> usa davvero il microfono e l'altoparlante del telefono.</li>
-        <li><span class="badge exp">Sperimentale</span> <strong>Polpo Studio con il Polpo vero</strong>, via cavo USB OTG: ogni collegamento si accetta sullo schermo del Polpo, trasmettere o scrivere richiede la modalità laboratorio.</li>
+        <li><span class="badge exp">Sperimentale</span> <strong>Polpo Studio con il Polpo vero</strong>, via cavo USB OTG o via Bluetooth: ogni collegamento si accetta sullo schermo del Polpo, trasmettere o scrivere richiede la modalità laboratorio.</li>
         <li><span class="badge sim">Simulato</span> <strong>Il Polpo virtuale</strong> di Studio: il firmware vero nel telefono, con dati inventati.</li>
-        <li>L'NFC, il Bluetooth e l'infrarosso del telefono, e il Polpo via Bluetooth, arriveranno nelle prossime versioni.</li>
+        <li><span class="badge exp">Sperimentale</span> <strong>Il Polpo via Bluetooth</strong> (firmware 0.6 o successivo): si accende sul Polpo in <em>Impostazioni › Polpo via Bluetooth</em>; la prima volta il telefono si abbina con il codice di 6 cifre che compare sullo schermo del Polpo.</li>
         <li>Per <strong>installare il firmware</strong> sul Cardputer serve un computer: vedi <a href="../installa/">Installa</a>.</li>
       </ul>
       <p>Questa versione è stata provata in automatico su un telefono emulato, <strong>non ancora su un telefono vero</strong>. Se qualcosa non va, <a href="{{issues_url}}">segnalalo su GitHub</a> (si apre nel browser), meglio con uno screenshot.</p>
@@ -36,6 +36,7 @@ nav: telefono
         <ul>
           <li><strong>Microfono</strong>: solo per Polpo Onde, chiesto la prima volta che premi <em>Ascolta</em>.</li>
           <li><strong>USB</strong>: Android chiede il permesso la prima volta che colleghi il Polpo con il cavo.</li>
+          <li><strong>Dispositivi nelle vicinanze</strong> (Bluetooth): chiesto la prima volta che cerchi un dispositivo Bluetooth o il Polpo, mai per la posizione. L'app scrive via Bluetooth solo al Polpo, e lo abbina solo con il codice mostrato sul suo schermo.</li>
           <li><strong>Nessun permesso Internet</strong>: l'app non può collegarsi a nessun server. I link verso altri siti si aprono nel browser.</li>
           <li>I dati (archivio cifrato di Studio, bozze degli script, microSD del Polpo simulato) restano nel telefono e non vanno nei backup sul cloud.</li>
         </ul>

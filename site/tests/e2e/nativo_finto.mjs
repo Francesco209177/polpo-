@@ -1,5 +1,6 @@
 // Un finto «PolpoNativo» completo per le prove nel browser delle pagine dell'app per Android: tutti i metodi di
-// android/PONTE.md (USB e porta seriale, NFC, Bluetooth LE e infrarossi del telefono) con le stesse regole, gli stessi
+// android/PONTE.md (USB e porta seriale, NFC, Bluetooth LE e infrarossi del telefono, il Polpo via Bluetooth, con un
+// Polpo finto che risponde) con le stesse regole, gli stessi
 // limiti e gli stessi messaggi dell'app vera (android/app/src/main/java/io/github/francesco209177/polpo/). Come
 // nell'app, i metodi rispondono subito e gli esiti lenti arrivano dopo, in ordine, come eventi con
 // window.__polpoNativo({tipo, ...}) (quella impostata da ascoltaNativo in site/assets/js/studio/link/trasporti.js).
@@ -31,7 +32,7 @@
 //                                  null = solo con __nativoFinto.appoggiaTag()
 //   attesaScritturaMs (20000)      dopo nfcScrivi(), senza tag entro questo tempo: nfc.errore
 //   erroreScrittura (null)         un messaggio: la prossima scrittura NFC fallisce con questo nfc.errore
-//   blePermesso (true)             false = la persona nega il permesso Bluetooth
+//   blePermesso (true)             false = la persona nega il permesso Bluetooth (anche per il Polpo via Bluetooth)
 //   dispositiviBle (due)           [{name, addr, rssi, mfr_id, connectable, servizi?, valori?}]; servizi come in
 //                                  ble.collegato (predefinito per i collegabili: Batteria 0x180F con 0x2A19 read+notify),
 //                                  valori = {uuid caratteristica: base64}
@@ -39,7 +40,19 @@
 //   notificheOgniMs (1000)         intervallo delle ble.notifica
 //   durataRicercaMs (null)         se c'è, ogni bleScansiona dura questo (per prove veloci) invece di ms
 //   limiteRicerche (true)          come Android: al massimo 5 ricerche ogni 30 s
-//   ritardoCollegamentoMs (150)    quanto ci mette bleCollega
+//   ritardoCollegamentoMs (150)    quanto ci mette bleCollega (e linkBleApri prima dell'abbinamento)
+//   polpiBle (uno)                 i Polpo con il Link via Bluetooth acceso: [{nome, addr, rssi, abbinato}];
+//                                  predefinito Polpo-1A2B, 24:0A:C4:12:1A:2B, -58 dBm, non abbinato
+//   abbinamento ("riesce")         la finestra di Android per il codice del Polpo: "riesce" | "annullato" (codice
+//                                  sbagliato o finestra chiusa) | "finestra chiusa" (il Polpo non era in «Abbina un
+//                                  dispositivo»: scollega)
+//   ritardoAbbinamentoMs (300)     quanto ci mette la persona a scrivere il codice
+//   mtuBle (247)                   la MTU concordata: le scritture partono in pezzi di al massimo mtuBle − 3 byte
+//   ritardoPezzoMs (2)             quanto ci mette il Polpo a rispondere a ogni scrittura
+//   codaBle (65536)                byte in coda oltre i quali linkBleScrivi risponde false
+//   confermaBle ("si")             il Polpo finto, a hello: "si" (accetta sul suo schermo) | "no" (denied)
+//   attesaConfermaBleMs (300)      dopo quanto risponde a hello
+//   infoBle (null)                 campi in più (o diversi) nella risposta a info e hello
 //   usb ([])                       dispositivi USB collegati, voci come usbElenco (polpo si calcola dal vid); esempi in
 //                                  USB_ESEMPI
 //   permessoUsb (true)             false = la persona nega il permesso USB
@@ -63,6 +76,17 @@
 //   ir                             le trasmissioni riuscite: [{frequenza, tempi}]
 //   ble                            {collegato: addr | null, notifiche: [caratteristica], ricerca: bool}
 //   scollegaBle(motivo)            il dispositivo si stacca da sé (predefinito "fuori portata")
+//   linkBle                        il Polpo via Bluetooth: {aperto: addr | null, mtu, ricerca, sessione, abbinati: [addr],
+//                                  finestre: [addr] (finestre di abbinamento mostrate), pezzi: [Uint8Array] (le scritture,
+//                                  una per pezzo), righe: [testo] (le righe riunite dal Polpo), mandate: [testo] (le righe
+//                                  del Polpo), file: {percorso: testo} (fs.write)}
+//   polpoBle                       null oppure una funzione (riga, __nativoFinto) per ogni riga che arriva al Polpo: ciò che
+//                                  restituisce (testo, oggetto o un elenco) il Polpo lo manda come righe; null = niente;
+//                                  undefined = risponde il Polpo finto (ping, hello con conferma, info, bye, fs.list,
+//                                  fs.write; senza hello: not_connected; il resto: unknown_cmd)
+//   mandaDalPolpoBle(riga)         il Polpo manda una riga (testo o oggetto), a pezzi di MTU − 3 byte
+//   chiudiSessioneBle()            il Polpo chiude la sessione dal suo schermo (evento link.closed)
+//   scollegaLinkBle()              il collegamento cade (Polpo spento o lontano): link.chiuso «scollegato»
 //   impostaStato({nfc, bluetooth}) l'NFC o il Bluetooth si spengono o si accendono (nfc.stato, scollegamenti)
 //   pausa(), riprendi()            l'app va in secondo piano e torna (la scrittura NFC si annulla, la ricerca finisce)
 //   manda(evento)                  un evento qualsiasi per la pagina
@@ -74,6 +98,8 @@ export function nativoFinto(opzioni = {}) {
     tag: { tipo: "ntag213" }, tagDopoMs: 300, attesaScritturaMs: 20000, erroreScrittura: null,
     blePermesso: true, dispositiviBle: null, batteria: 87, notificheOgniMs: 1000, durataRicercaMs: null,
     limiteRicerche: true, ritardoCollegamentoMs: 150,
+    polpiBle: null, abbinamento: "riesce", ritardoAbbinamentoMs: 300, mtuBle: 247, ritardoPezzoMs: 2, codaBle: 64 * 1024,
+    confermaBle: "si", attesaConfermaBleMs: 300, infoBle: null,
     usb: [], permessoUsb: true, usbDopoTocco: null, risorse: {}, radice: null,
     ...opzioni,
   };
@@ -613,6 +639,219 @@ export function nativoFinto(opzioni = {}) {
 
   fi.scollegaBle = (motivo = "fuori portata") => staccaBle(motivo);
 
+  // ---------------- Polpo Link via Bluetooth ----------------
+  // Come LinkBle.kt: ricerca filtrata sul servizio del Polpo, abbinamento (la finestra di Android con il codice del
+  // Polpo), MTU, righe spezzate in pezzi di al massimo MTU − 3 byte mandati uno alla volta, notifiche a pezzi.
+
+  const LINK = {
+    NON_RISPONDE: "Il Polpo non risponde: è acceso, vicino e con «Polpo via Bluetooth» attivo?",
+    ABBINAMENTO_NON_RIUSCITO: "Abbinamento non riuscito: il codice era sbagliato, la finestra di Android è stata " +
+      "chiusa o sul Polpo non era aperto «Abbina un dispositivo». Riprova.",
+    DA_ABBINARE: "Il Polpo ha chiuso il collegamento. La prima volta il telefono va abbinato: sul Polpo apri " +
+      "Impostazioni › Polpo via Bluetooth › Abbina un dispositivo e riprova entro 60 secondi.",
+    SPENTO_ORA: "Il Bluetooth è stato spento.",
+  };
+  const polpi = (o.polpiBle || [{ nome: "Polpo-1A2B", addr: "24:0A:C4:12:1A:2B", rssi: -58, abbinato: false }]).map(copia);
+  const lb = {
+    ricerca: null, apertura: null, aperto: null, coda: [], inCoda: 0, inVolo: false, buffer: [],
+    sessione: false, conferma: null, file: {},
+  };
+  fi.linkBle = {
+    aperto: null, mtu: 0, ricerca: false, sessione: false, abbinati: [], finestre: [], pezzi: [], righe: [], mandate: [], file: {},
+  };
+  fi.polpoBle = null;
+  const errRicercaLink = (messaggio) => manda({ tipo: "linkble.errore", messaggio });
+  const errLink = (messaggio) => manda({ tipo: "link.errore", messaggio });
+  const utili = () => Math.min(517, Math.max(23, comeIntero(o.mtuBle))) - 3;
+
+  function finisciRicercaLink() {
+    if (!lb.ricerca) return;
+    clearTimeout(lb.ricerca);
+    lb.ricerca = null;
+    fi.linkBle.ricerca = false;
+    const dispositivi = [...polpi].sort((a, b) => b.rssi - a.rssi).slice(0, 20)
+      .map(({ nome, addr, rssi, abbinato }) => ({ nome: nome ?? "", addr: addr.toUpperCase(), rssi, abbinato: !!abbinato }));
+    manda({ tipo: "linkble.trovati", dispositivi });
+  }
+
+  // il collegamento si chiude: anche la sessione sul Polpo (come con bye; l'evento link.closed si perde)
+  function fineLink() {
+    clearTimeout(lb.conferma);
+    Object.assign(lb, { aperto: null, coda: [], inCoda: 0, inVolo: false, buffer: [], sessione: false, conferma: null });
+    Object.assign(fi.linkBle, { aperto: null, mtu: 0, sessione: false });
+  }
+  function chiudiLink(motivo) {
+    if (!lb.aperto) return;
+    fineLink();
+    manda({ tipo: "link.chiuso", motivo });
+  }
+
+  // una riga dal Polpo: notifiche di al massimo MTU − 3 byte, ognuna un «link.dati»
+  fi.mandaDalPolpoBle = (riga) => {
+    if (!lb.aperto) return false;
+    const testo = typeof riga === "string" ? riga : JSON.stringify(riga);
+    fi.linkBle.mandate.push(testo);
+    const byte = enc.encode(testo + "\n");
+    for (let i = 0; i < byte.length; i += utili()) manda({ tipo: "link.dati", dati: b64(byte.subarray(i, i + utili())) });
+    return true;
+  };
+
+  const infoPolpo = () => ({
+    firmware: "0.6.0", board: "M5Stack Cardputer", battery: 82, charging: false, heap_free: 183456, uptime_s: 321,
+    sd: { ok: true, total: 15931539456, used: 52428800 },
+    modules: { ir_tx: "available", wifi: "available", ble: "available", usb_hid: "available", rfid2: "missing", rf433: "missing", ir_unit: "missing" },
+    rf_budget: { used_ms: 0, limit_ms: 36000 }, level: 1, layout: "it", via: "ble", ...(o.infoBle || {}),
+  });
+
+  // il Polpo che risponde, con la sessione di Polpo Link: ping sempre, hello con la conferma sul suo schermo
+  function polpoRisponde(riga) {
+    let r;
+    try { r = JSON.parse(riga); } catch { return { id: 0, ok: false, error: { code: "bad_json", msg: "JSON non valido" } }; }
+    const si = (data = {}) => ({ id: r.id, ok: true, data });
+    const no = (code, msg) => ({ id: r.id, ok: false, error: { code, msg } });
+    if (r.cmd === "ping") return si({ pong: true, proto: 1 });
+    if (lb.conferma) return no("busy", "un'altra richiesta è in corso");
+    if (r.cmd === "hello") {
+      const aperto = lb.aperto;
+      lb.conferma = setTimeout(() => {
+        lb.conferma = null;
+        if (lb.aperto !== aperto) return;
+        if (o.confermaBle === "si") {
+          lb.sessione = true;
+          fi.linkBle.sessione = true;
+          fi.mandaDalPolpoBle(si(infoPolpo()));
+        } else {
+          fi.mandaDalPolpoBle(no("denied", "rifiutato sul Polpo"));
+        }
+      }, o.attesaConfermaBleMs);
+      return null;
+    }
+    if (!lb.sessione) return no("not_connected", "collegamento non accettato sul Polpo: invia hello");
+    const a = r.args || {};
+    switch (r.cmd) {
+      case "info": return si(infoPolpo());
+      case "bye":
+        lb.sessione = false;
+        fi.linkBle.sessione = false;
+        return si({});
+      case "fs.list": return si({ entries: [{ name: "script", dir: true, size: 0 }, { name: "nota.txt", dir: false, size: 12 }] });
+      case "fs.write":
+        fi.linkBle.file[a.path] = (a.offset ? fi.linkBle.file[a.path] || "" : "") + atob(a.data || "");
+        return si({});
+      default: return no("unknown_cmd", `comando sconosciuto: ${r.cmd}`);
+    }
+  }
+
+  // il Polpo riceve un pezzo: riunisce fino a «\n» e risponde a ogni riga
+  function polpoRiceve(pezzo) {
+    for (const b of pezzo) {
+      if (b !== 0x0a) { lb.buffer.push(b); continue; }
+      const riga = new TextDecoder().decode(Uint8Array.from(lb.buffer)).replace(/\r$/, "");
+      lb.buffer = [];
+      fi.linkBle.righe.push(riga);
+      let risposte;
+      if (typeof fi.polpoBle === "function") {
+        try { risposte = fi.polpoBle(riga, fi); } catch (e) { console.error(e); }
+      }
+      if (risposte === undefined) risposte = polpoRisponde(riga);
+      for (const x of [risposte].flat()) if (x !== null && x !== undefined) fi.mandaDalPolpoBle(x);
+    }
+  }
+
+  // un pezzo alla volta, il successivo quando il Polpo ha risposto alla scrittura
+  function pompaLink() {
+    if (!lb.aperto || lb.inVolo || !lb.coda.length) return;
+    const prima = lb.coda[0];
+    const pezzo = prima.dati.subarray(prima.inizio, prima.inizio + utili());
+    prima.inizio += pezzo.length;
+    lb.inCoda -= pezzo.length;
+    if (prima.inizio >= prima.dati.length) lb.coda.shift();
+    lb.inVolo = true;
+    const aperto = lb.aperto;
+    setTimeout(() => {
+      if (lb.aperto !== aperto) return;
+      lb.inVolo = false;
+      fi.linkBle.pezzi.push(pezzo);
+      polpoRiceve(pezzo);
+      pompaLink();
+    }, o.ritardoPezzoMs);
+  }
+
+  definisci("linkBleCerca", [1], (ms) => {
+    if (lb.ricerca) return errRicercaLink("C'è già una ricerca in corso.");
+    if (o.bluetooth !== "pronto") return errRicercaLink(o.bluetooth === "assente" ? BLE_ASSENTE : BLE_SPENTO);
+    if (!o.blePermesso) return errRicercaLink(BLE_NEGATO);
+    if (!inPrimoPiano) return errRicercaLink("La ricerca Bluetooth funziona solo con l'app in primo piano.");
+    const adesso = Date.now();
+    ble.avvii = ble.avvii.filter((t) => adesso - t < 30000); // le ricerche contano per tutta l'app
+    if (o.limiteRicerche && ble.avvii.length >= 5) return errRicercaLink("Troppe ricerche ravvicinate: Android ne permette 5 ogni 30 secondi. Aspetta un poco e riprova.");
+    ble.avvii.push(adesso);
+    lb.ricerca = setTimeout(finisciRicercaLink, o.durataRicercaMs ?? Math.min(10000, Math.max(500, comeIntero(ms))));
+    fi.linkBle.ricerca = true;
+  });
+
+  definisci("linkBleApri", [1], (addr) => {
+    const a = (comeStringa(addr, "linkBleApri") ?? "").trim().toUpperCase();
+    if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(a)) return errLink("Indirizzo Bluetooth non valido.");
+    if (o.bluetooth !== "pronto") return errLink(o.bluetooth === "assente" ? BLE_ASSENTE : BLE_SPENTO);
+    if (!o.blePermesso) return errLink(BLE_NEGATO);
+    finisciRicercaLink();
+    chiudiLink("porta chiusa"); // un collegamento per volta (un'apertura in corso si annulla senza eventi)
+    const turno = { addr: a };
+    lb.apertura = turno;
+    const p = polpi.find((x) => x.addr.toUpperCase() === a);
+    const apri = () => {
+      lb.apertura = null;
+      lb.aperto = turno;
+      Object.assign(fi.linkBle, { aperto: a, mtu: Math.min(517, Math.max(23, comeIntero(o.mtuBle))) });
+      manda({ tipo: "link.aperto", nome: p.nome ?? "", mtu: fi.linkBle.mtu });
+    };
+    setTimeout(() => {
+      if (lb.apertura !== turno) return;
+      if (!p) { lb.apertura = null; return errLink(LINK.NON_RISPONDE); }
+      if (p.abbinato) return apri();
+      // la finestra di Android per il codice mostrato sul Polpo
+      fi.linkBle.finestre.push(a);
+      setTimeout(() => {
+        if (lb.apertura !== turno) return;
+        if (o.abbinamento === "riesce") {
+          p.abbinato = true;
+          fi.linkBle.abbinati.push(a);
+          return apri();
+        }
+        lb.apertura = null;
+        errLink(o.abbinamento === "finestra chiusa" ? LINK.DA_ABBINARE : LINK.ABBINAMENTO_NON_RIUSCITO);
+      }, o.ritardoAbbinamentoMs);
+    }, o.ritardoCollegamentoMs);
+  });
+
+  definisci("linkBleScrivi", [1], (base64) => {
+    const t = comeStringa(base64, "linkBleScrivi");
+    if (!lb.aperto || t === null) return false;
+    let dati;
+    try { dati = daB64(t); } catch { return false; }
+    if (!dati.length) return true;
+    if (lb.inCoda + dati.length > o.codaBle) return false;
+    lb.coda.push({ dati, inizio: 0 });
+    lb.inCoda += dati.length;
+    pompaLink();
+    return true;
+  });
+
+  // durante l'apertura la annulla senza eventi; aperto, manda link.chiuso «porta chiusa»
+  definisci("linkBleChiudi", [0], () => {
+    lb.apertura = null;
+    chiudiLink("porta chiusa");
+  });
+
+  fi.scollegaLinkBle = () => chiudiLink("scollegato");
+  fi.chiudiSessioneBle = () => {
+    if (!lb.sessione) return false;
+    lb.sessione = false;
+    fi.linkBle.sessione = false;
+    return fi.mandaDalPolpoBle({ ev: "link.closed", data: { reason: "closed_on_device" } });
+  };
+
   // ---------------- infrarossi del telefono ----------------
 
   definisci("irTrasmetti", [2], (frequenza, tempi) => {
@@ -645,6 +884,17 @@ export function nativoFinto(opzioni = {}) {
           errBle("Il Bluetooth è stato spento.");
         }
         staccaBle("bluetooth spento");
+        if (lb.ricerca) {
+          clearTimeout(lb.ricerca);
+          lb.ricerca = null;
+          fi.linkBle.ricerca = false;
+          errRicercaLink(LINK.SPENTO_ORA);
+        }
+        if (lb.apertura) {
+          lb.apertura = null;
+          errLink(LINK.SPENTO_ORA);
+        }
+        chiudiLink("scollegato");
       }
     }
   };
@@ -652,6 +902,7 @@ export function nativoFinto(opzioni = {}) {
     inPrimoPiano = false;
     if (prendiScrittura()) errNfc("Scrittura annullata: l'app non è più in primo piano.");
     finisciRicerca();
+    finisciRicercaLink(); // il collegamento con il Polpo resta
   };
   fi.riprendi = () => { inPrimoPiano = true; };
   fi.manda = (ev) => manda(ev);

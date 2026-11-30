@@ -109,6 +109,7 @@ class MainWindow(QMainWindow):
 
         actions = {
             "connect_usb": self.connect_usb,
+            "connect_ble": self.connect_ble,
             "connect_virtual": self.connect_virtual,
             "disconnect": self.disconnect,
             "refresh": self.refresh_polpo,
@@ -153,6 +154,7 @@ class MainWindow(QMainWindow):
         out = [
             ("lock", tr("Blocca ora", "Lock now"), "Ctrl+Shift+B", self.lock),
             ("connect_usb", tr("Collega via USB…", "Connect via USB…"), "Ctrl+L", self.connect_usb),
+            ("connect_ble", tr("Collega via Bluetooth…", "Connect via Bluetooth…"), "", self.connect_ble),
             ("connect_virtual", tr("Usa il Polpo virtuale (SIMULATO)", "Use the virtual Polpo (SIMULATED)"), "Ctrl+Shift+L", self.connect_virtual),
             ("refresh", tr("Aggiorna informazioni", "Refresh info"), "F5", self.refresh_polpo),
             ("disconnect", tr("Scollega", "Disconnect"), "", self.disconnect),
@@ -179,7 +181,7 @@ class MainWindow(QMainWindow):
         add(m, "lock")
         self._act(m, tr("Esci", "Quit"), self.close, QKeySequence.StandardKey.Quit)
         m = mb.addMenu(tr("&Polpo", "&Polpo"))
-        for aid in ("connect_usb", "connect_virtual", "refresh", "disconnect"):
+        for aid in ("connect_usb", "connect_ble", "connect_virtual", "refresh", "disconnect"):
             add(m, aid)
         m = mb.addMenu(tr("&Vai", "&Go"))
         for aid in acts:
@@ -249,11 +251,36 @@ class MainWindow(QMainWindow):
     # ---------------- Polpo ----------------
 
     def connect_usb(self) -> None:
-        dlg = ConnectDialog(self, self.ctx.settings.get("last_port"))
-        if dlg.exec() != ConnectDialog.DialogCode.Accepted or not dlg.selected_port():
+        self.open_connect_dialog("usb")
+
+    def connect_ble(self) -> None:
+        self.open_connect_dialog("ble")
+
+    def make_connect_dialog(self, via: str) -> ConnectDialog:
+        s = self.ctx.settings
+        return ConnectDialog(
+            self,
+            s.get("last_port"),
+            via=via,
+            last_ble=(s.get("last_ble_address"), s.get("last_ble_name")),
+            search_ble=self.ctx.devices.search_ble,
+        )
+
+    def open_connect_dialog(self, via: str) -> None:
+        dlg = self.make_connect_dialog(via)
+        if dlg.exec() != ConnectDialog.DialogCode.Accepted:
+            return
+        self.connect_from_dialog(dlg)
+
+    def connect_from_dialog(self, dlg: ConnectDialog) -> None:
+        if dlg.selected_via() == "ble":
+            address, name = dlg.selected_ble()
+            if address:
+                self.bridge.watch(self.ctx.devices.connect_ble(address, name), lambda _i: self._connected(), self._connect_failed)
             return
         port = dlg.selected_port()
-        self.bridge.watch(self.ctx.devices.connect_serial(port), lambda _i: self._connected(), self._connect_failed)
+        if port:
+            self.bridge.watch(self.ctx.devices.connect_serial(port), lambda _i: self._connected(), self._connect_failed)
 
     def connect_virtual(self) -> None:
         self.bridge.watch(self.ctx.devices.connect_virtual(), lambda _i: self._connected(), self._connect_failed)
@@ -269,7 +296,11 @@ class MainWindow(QMainWindow):
         sim = self.ctx.devices.simulated
         self.ctx.notifications.push(
             tr("Polpo collegato", "Polpo connected"),
-            tr("Polpo virtuale: tutti i dati sono SIMULATI.", "Virtual Polpo: all data is SIMULATED.") if sim else tr("Collegamento USB attivo.", "USB connection active."),
+            tr("Polpo virtuale: tutti i dati sono SIMULATI.", "Virtual Polpo: all data is SIMULATED.")
+            if sim
+            else tr("Collegamento Bluetooth attivo.", "Bluetooth connection active.")
+            if self.ctx.devices.via == "ble"
+            else tr("Collegamento USB attivo.", "USB connection active."),
             "ok",
         )
 
@@ -279,6 +310,13 @@ class MainWindow(QMainWindow):
         code = getattr(exc, "code", "")
         if code == "denied":
             text = tr("Hai rifiutato il collegamento sullo schermo del Polpo (o è scaduto il tempo).", "The connection was refused on the Polpo screen (or it timed out).")
+        elif code == "busy":
+            text = tr(
+                "Il Polpo è già collegato a un altro programma (con il cavo USB o via Bluetooth): una sessione alla volta. "
+                "Chiudi l'altro collegamento e riprova.",
+                "The Polpo is already connected to another program (USB cable or Bluetooth): one session at a time. "
+                "Close the other connection and try again.",
+            )
         else:
             text = str(exc)
         self.ctx.activity.add("polpo", tr("Collegamento non riuscito: {t}", "Connection failed: {t}", t=text), "errore")
@@ -394,7 +432,12 @@ class MainWindow(QMainWindow):
         self.st_notif.setText(tr("Notifiche ({n})", "Notifications ({n})", n=unread) if unread else tr("Notifiche", "Notifications"))
         title = APP_NAME
         if dev.connected:
-            title += " — " + (tr("Polpo virtuale (SIMULATO)", "Virtual Polpo (SIMULATED)") if sim else tr("Polpo collegato", "Polpo connected"))
+            if sim:
+                title += " — " + tr("Polpo virtuale (SIMULATO)", "Virtual Polpo (SIMULATED)")
+            elif dev.via == "ble":
+                title += " — " + tr("Polpo collegato via Bluetooth", "Polpo connected via Bluetooth")
+            else:
+                title += " — " + tr("Polpo collegato", "Polpo connected")
         self.setWindowTitle(title)
 
     def show_notifications(self) -> None:
