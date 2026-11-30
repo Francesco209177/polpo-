@@ -2,23 +2,26 @@ Firmware per M5Stack Cardputer, **Polpo Studio** per PC e l'**app per Android**.
 
 Sito del progetto, con simulatore e installazione del firmware dal browser: {{sito}}
 
-**Novità della 0.6.0: il Polpo via Bluetooth e la prova sul vero**
+**Novità della 0.7.0: la Sentinella Wi-Fi**
 
-- **Polpo via Bluetooth** (*Sperimentale*): Polpo Studio per PC e l'app per Android comandano il Polpo **senza
-  cavo**, con gli stessi comandi e le stesse conferme del cavo USB.
-  - **Spento di serie**: si accende sul Polpo in *Impostazioni › Polpo via Bluetooth*.
-  - **Abbinamento con il codice di 6 cifre** che compare sullo schermo del Polpo, solo nel minuto dopo *Abbina un
-    dispositivo*; chi non è abbinato viene scollegato. *Dimentica gli abbinati* cancella tutto.
-  - Collegamento cifrato e autenticato (LE Secure Connections); ogni collegamento si accetta sullo schermo del Polpo;
-    un collegamento alla volta, o cavo o Bluetooth.
-  - Sul PC l'abbinamento si fa dalle impostazioni Bluetooth del sistema (Windows o Linux), poi si collega da Polpo
-    Studio; nel telefono lo chiede Android.
-- **Prova sul vero**: sul Polpo *Diagnostica › Prova sul vero*, undici passi guidati (schermo, tasti, suono,
-  batteria, microSD, memoria, Wi-Fi, Bluetooth, infrarossi, porta Grove, un minuto di durata) con un rapporto sulla
-  microSD. Polpo Studio lo apre e prepara il testo per una segnalazione su GitHub (modulo «Prova sul vero»). La 1.0
-  uscirà dopo la prima prova su un Cardputer vero.
-- Controlli automatici nuovi: dimensione del firmware sotto il 90% della partizione; nel firmware non può comparire
-  la trasmissione di trame Wi-Fi fatte a mano.
+- **Sentinella Wi-Fi** sul Polpo (*Wi-Fi › Sentinella*), in Polpo Studio per PC e nell'app per Android: un sensore
+  **solo in ascolto** che ti avvisa quando:
+  - qualcuno sta buttando giù una rete (raffica di disconnessioni, «deauth»);
+  - compare una **rete gemella** con lo stesso nome e una sicurezza più debole;
+  - qualcuno **imita una delle tue reti** (le segni tu in «Le mie reti»);
+  - compaiono centinaia di **reti finte** tutte insieme.
+- Riservatezza: legge solo le trame di gestione (i nomi delle reti e gli indirizzi dei router, che sono pubblici);
+  i contenuti e gli indirizzi dei telefoni e dei computer delle persone non arrivano nemmeno al firmware.
+- Il firmware **non può trasmettere** sul Wi-Fi: la funzione non c'è e un controllo automatico lo verifica a ogni
+  modifica. Restano esclusi per scelta deauth, reti finte, evil twin, captive portal e cattura di handshake o PMKID.
+- Grafico dei canali, reti viste, «Le mie reti» (anche da Polpo Studio), registro degli allarmi sulla microSD e
+  rapporto nella cassaforte di Polpo Studio.
+
+**Dalla 0.6.0: il Polpo via Bluetooth e la prova sul vero**
+
+- **Polpo via Bluetooth** (*Sperimentale*): Polpo Studio per PC e l'app per Android comandano il Polpo senza cavo;
+  spento di serie, abbinamento con il codice di 6 cifre mostrato sul Polpo, ogni collegamento si accetta sul Polpo.
+- **Prova sul vero**: *Diagnostica › Prova sul vero*, undici passi guidati con un rapporto da mandare al progetto.
 
 **Dalla 0.5.0: il telefono da solo**
 
@@ -61,7 +64,8 @@ Sito del progetto, con simulatore e installazione del firmware dal browser: {{si
 
 - Verificato con test automatici, simulatore, autodiagnosi dei pacchetti e un telefono Android emulato;
   **non ancora provato su hardware vero** (né Cardputer né telefono, né il cavo OTG, l'NFC, il Bluetooth, il Polpo via
-  Bluetooth o l'aggiornamento del firmware dal telefono). Se hai un Cardputer, la prova guidata aiuta molto.
+  Bluetooth, la Sentinella Wi-Fi o l'aggiornamento del firmware dal telefono). Se hai un Cardputer, la prova
+  guidata aiuta molto.
 - L'app per Android non arriva dal Play Store: Android chiede di consentire l'installazione e Play Protect può
   avvisare. Il certificato di firma è sempre lo stesso; la sua impronta SHA-256 è sulla pagina «Telefono» del sito.
 - L'installer per Windows non è firmato: Windows può mostrare «PC protetto» (Ulteriori informazioni › Esegui comunque).

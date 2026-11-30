@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       pubblica:
-        description: "Versione da pubblicare come Release (es. 0.6.0). Vuoto = solo build e test."
+        description: "Versione da pubblicare come Release (es. 0.7.0). Vuoto = solo build e test."
         required: false
         default: ""
 

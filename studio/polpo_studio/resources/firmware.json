@@ -1,6 +1,6 @@
 {
-  "version": "0.6.0",
-  "app_file": "polpo-cardputer-0.6.0-app.bin",
+  "version": "0.7.0",
+  "app_file": "polpo-cardputer-0.7.0-app.bin",
   "app_offset": "0x10000",
-  "sha256": "e5f186fcd06c67b3d23338c12465edfeb833cac948b9d5899db901a091ce9a84"
+  "sha256": "f8f2a2c656935f9a44be34ba86b7d479c19d1e2f8e081f6ca7483e694669d871"
 }

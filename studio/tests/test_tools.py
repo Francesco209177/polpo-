@@ -66,7 +66,7 @@ def test_polpo_info_diag_sd_backup_and_scans(win, qtbot, tmp_path):
 
 def test_firmware_manifest_and_command(win):
     fw = firmware.bundled()
-    assert fw.sha256 == "e5f186fcd06c67b3d23338c12465edfeb833cac948b9d5899db901a091ce9a84"
+    assert fw.sha256 == "f8f2a2c656935f9a44be34ba86b7d479c19d1e2f8e081f6ca7483e694669d871"
     if fw.available:
         assert firmware.verify(fw)
         cmd = firmware.esptool_command("/dev/ttyACM0", fw)

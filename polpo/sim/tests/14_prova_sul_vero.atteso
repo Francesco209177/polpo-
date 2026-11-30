@@ -14,7 +14,7 @@ schermo prova-infrarossi f8a620d5
 schermo prova-grove abdaa40e
 schermo prova-durata d6ce0e34
 schermo prova-fine 355b216e
-< {"id":1,"ok":true,"data":{"proto":1,"firmware":"0.6.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":85,"sd":{"ok":true,"total":8.589935e9,"used":327680},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":1,"ok":true,"data":{"proto":1,"firmware":"0.7.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":85,"sd":{"ok":true,"total":8.589935e9,"used":327680},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
 < {"id":2,"ok":true,"data":{"path":"/polpo/logs","entries":[{"name":"prova-0001.json","dir":false,"size":2269}]}}
 < {"id":3,"ok":true,"data":{}}
 < {"ev":"link.closed","data":{"reason":"closed_on_device"}}
