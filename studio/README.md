@@ -3,7 +3,9 @@
 Il programma per PC del **Polpo** (M5Stack Cardputer con il firmware Polpo). Comanda il Polpo con il cavo USB
 o via Bluetooth (firmware 0.6.0 o più recente, computer abbinato al Polpo; *Sperimentale*) e i lettori esterni
 economici: radio 433 MHz, NFC, RFID 125 kHz, infrarossi, GPIO, Bluetooth, USB, iButton. Con il firmware 0.7.0 il
-Polpo fa anche da **Sentinella Wi-Fi**: ascolta soltanto e avvisa degli attacchi Wi-Fi intorno a te.
+Polpo fa anche da **Sentinella Wi-Fi**: ascolta soltanto e avvisa degli attacchi Wi-Fi intorno a te. Con il firmware
+0.8.0 si collega alle tue reti Wi-Fi (modulo **Rete**: informazioni, dispositivi e porte comuni della tua rete, ping,
+DNS; le password vanno al Polpo una volta sola e Polpo Studio non le conserva) e la sua Home ha i profili.
 
 Ogni funzione mostra, calcolato dal vivo, se è:
 
@@ -16,8 +18,9 @@ Ogni funzione mostra, calcolato dal vivo, se è:
 | **Non disponibile** | escluso per scelta di sicurezza o impossibile con questo hardware |
 
 Polpo Studio non contiene funzioni per entrare in sistemi altrui (cancelli, veicoli, allarmi, carte di
-altre persone): niente disturbo radio, forza bruta, rolling code, copie di badge, emulazione di carte o attacchi
-Wi-Fi (deauth, reti finte, evil twin, cattura di handshake/PMKID).
+altre persone): niente disturbo radio, forza bruta, rolling code, copie di badge, emulazione di carte, attacchi
+Wi-Fi (deauth, reti finte, evil twin, cattura di handshake/PMKID), prove di password, ricerca di vulnerabilità o
+scansione di reti altrui e di internet.
 
 ## Sicurezza
 

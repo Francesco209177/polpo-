@@ -163,6 +163,15 @@ def _draw_wifi(p: QPainter, c: QColor) -> None:
     p.drawEllipse(QPointF(32, 42), 3, 3)
 
 
+def _draw_rete(p: QPainter, c: QColor) -> None:
+    # una piccola rete: il router al centro e tre dispositivi collegati
+    for a, b in (((25, 24), (18, 18)), ((39, 24), (46, 18)), ((32, 38), (32, 48))):
+        p.drawLine(QPointF(*a), QPointF(*b))
+    p.drawRoundedRect(QRectF(22, 24, 20, 14), 4, 4)
+    for x, y in ((14, 14), (50, 14), (32, 54)):
+        p.drawEllipse(QPointF(x, y), 6, 6)
+
+
 def _draw_usb(p: QPainter, c: QColor) -> None:
     p.drawLine(32, 8, 32, 50)
     p.drawLine(32, 8, 27, 15)
@@ -247,6 +256,7 @@ _DRAW = {
     "gpio": _draw_gpio,
     "bluetooth": _draw_bluetooth,
     "wifi": _draw_wifi,
+    "rete": _draw_rete,
     "usb": _draw_usb,
     "ibutton": _draw_ibutton,
     "files": _draw_files,

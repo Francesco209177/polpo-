@@ -102,7 +102,7 @@ Limiti:
 
 | Modulo | Cosa fa | Serve |
 |---|---|---|
-| **Polpo** | Informazioni, diagnostica (microSD, I2C), file della microSD (sfoglia, scarica, carica, backup .zip), reti Wi-Fi e Bluetooth vicine (non salvate), aggiornamento firmware (Sperimentale) | Polpo |
+| **Polpo** | Informazioni, diagnostica (microSD, I2C), file della microSD (sfoglia, scarica, carica, backup .zip), reti Wi-Fi e Bluetooth vicine (non salvate), aggiornamento firmware (Sperimentale), profilo della Home (firmware 0.8.0) | Polpo |
 | **Radio 433 MHz** | Ricezione di codici fissi, cattura RAW con grafico e analisi degli impulsi, archivio legato ai **tuoi** dispositivi, editor `.sub`, bande supportate, trasmissione (modalità laboratorio + doppia conferma), report | Polpo + RF433R/RF433T |
 | **NFC** | Lettura di NTAG/Ultralight con analisi (UID, blocchi, CC, NDEF), analizzatore NDEF, scrittura su tag tuoi, archivio, report; lettore PC/SC Sperimentale | Polpo + RFID2, oppure lettore PC/SC |
 | **RFID 125 kHz** | Lettura con lettore USB "tipo tastiera" (controlla la velocità di scrittura) o RDM6300, formati EM4100 / decimale / Wiegand 26, archivio | Lettore USB o RDM6300 |
@@ -110,6 +110,7 @@ Limiti:
 | **GPIO ed elettronica** | Pin Grove e I2C del Polpo, console seriale, schede riconosciute, programmazione ESP32 (esptool), calcolatori, Polpo Bridge | PC, Polpo, schede Arduino/ESP32 |
 | **Bluetooth** | Scansione, dispositivi autorizzati, servizi GATT, letture, notifiche | Adattatore Bluetooth del PC |
 | **Sentinella Wi-Fi** | Il Polpo ascolta l'aria e avvisa degli attacchi Wi-Fi intorno a te: allarmi dal vivo, reti viste, mappa dei canali, «Le mie reti», rapporto. Solo ascolto | Polpo (firmware 0.7.0 o più recente) |
+| **Rete** | Il Polpo si collega alle tue reti Wi-Fi: reti salvate, informazioni, dispositivi e porte comuni della **tua** rete, ping con grafico, DNS, rapporto | Polpo (firmware 0.8.0 o più recente) |
 | **USB** | Periferiche, porte seriali (con avviso sui driver mancanti), HID (solo elenco), tester tastiera/mouse, editor DuckyScript | PC |
 | **iButton** | Ricerca ROM, famiglia, CRC8, archivio (Sperimentale) | Polpo Bridge + sonda 1-Wire |
 | **Archivio file** | Tutti i file della cassaforte: categorie, ricerca, note, import/export, verifica | — |
@@ -176,6 +177,64 @@ Con il **Polpo virtuale** il riquadro **Prova la Sentinella (aria simulata)** fa
 (disconnessioni forzate, una rete gemella aperta, una tua rete imitata, una valanga di reti finte) per vedere
 l'allarme che arriva. Tutto è segnato SIMULATO.
 
+### Rete
+
+Dal firmware 0.8.0 il Polpo si collega alle reti Wi-Fi **come un telefono** e offre alcuni strumenti per capire la
+tua rete. Il modulo **Rete** ha cinque schede.
+
+**Reti salvate** (fino a 8, stanno sul Polpo). *Aggiungi una rete*: il nome (SSID, al massimo 32 byte), la password
+(da 8 a 63 caratteri, oppure vuota per una rete aperta; *Mostra* la fa vedere mentre la scrivi) e la casella **«È una
+rete mia»**. *Salva sul Polpo* fa comparire sullo schermo del Polpo «Salvare la rete …?»: con *Sì* la rete è salvata.
+Polpo Studio controlla nome e password prima di inviarli (lunghezza, niente caratteri di controllo) e non li manda se
+sono sbagliati. **La password va al Polpo una volta sola e non torna mai indietro**: il campo si svuota appena la
+richiesta parte, e Polpo Studio non la scrive da nessuna parte (né nelle impostazioni, né nel registro, né nei
+rapporti). Sul Polpo resta nella sua memoria interna, **non cifrata**. Poi *Collega*, *Scollega* e *Dimentica* (che
+cancella dal Polpo anche la password).
+
+**Informazioni**: rete, se è tua, router (BSSID), canale, segnale (con una parola: ottimo, buono, discreto, debole),
+indirizzo del Polpo, maschera e sottorete, router (gateway), DNS e indirizzo MAC del Polpo. Sotto c'è scritto se si
+possono cercare dispositivi e porte, e se no perché.
+
+**Dispositivi** (solo sulla **tua** rete): il Polpo chiede chi c'è agli indirizzi del /24 in cui sta (per esempio da
+192.168.1.1 a 192.168.1.254) e ascolta i nomi annunciati (mDNS: stampanti, Chromecast, AirPlay, condivisioni; SSDP:
+solo l'intestazione SERVER). La tabella mostra indirizzo, nome, servizi in parole («Stampa (IPP)», «Chromecast»…) e
+MAC; il router e le stampanti sono riconosciuti. **Porte comuni**: per un dispositivo alla volta il Polpo prova a
+collegarsi a 20 porte fisse (21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 515, 548, 554, 631, 1883, 3389, 8080,
+8443, 9100) e guarda solo se rispondono: nessun dato inviato, nessuna prova di password. Ogni porta aperta è spiegata
+(«stampa via rete», «condivisione di file»…), con un consiglio per quelle senza cifratura (Telnet, FTP) o da tenere
+spente se non servono (desktop remoto).
+
+Le regole le applica **il Polpo**: dispositivi e porte solo se la rete a cui è collegato è salvata come tua, privata
+(10.x, 172.16–31.x, 192.168.x) e dentro il suo /24. Altrimenti risponde «rifiutato» e il modulo spiega il motivo
+(per esempio «la rete «Bar» non è salvata come tua: … dimenticala e salvala di nuovo con «È una rete mia»»).
+
+**Ping e DNS** (verso qualsiasi indirizzo, per capire se la connessione va): il ping da 1 a 10 volte disegna un
+grafico dei tempi (una × per le risposte perse) con minimo, medio, massimo e percentuale di perse, e una riga di
+barrette come «▂▃×▁█» che finisce anche nel rapporto; il DNS dà gli indirizzi di un nome.
+
+**Rapporto**: rete (senza password), dispositivi, porte controllate e l'ultimo ping, da salvare nella cassaforte
+(categoria *diagnostica*) o in un file di testo.
+
+Sul Polpo ci sono anche l'app *Rete* e il **Cercatore di segnale** (*Wi-Fi › Cercatore di segnale*): suona più in
+fretta man mano che ti avvicini al router scelto; si usa con il Polpo in mano. **La Sentinella Wi-Fi e il collegamento
+a una rete non vanno insieme**: se la Sentinella è accesa il modulo lo dice subito e chiede di spegnerla.
+
+**Che cosa non fa, mai**: niente prove di password, ricerca di vulnerabilità, scansione di reti altrui o di
+internet (nel catalogo è «Non disponibile», esclusa per scelta).
+
+Con il **Polpo virtuale** c'è una piccola rete simulata: «Rete simulata - casa» (password `polpo-simulato`; salvala
+come tua per trovare router, stampante, TV e NAS), «Rete simulata - bar» (aperta e non tua: la ricerca dei
+dispositivi viene rifiutata), e per il ping `esempio.it` o `polpo.example` (una risposta su dieci si perde). Tutto è
+segnato SIMULATO.
+
+### Profilo della Home del Polpo
+
+Nel modulo **Polpo**, scheda **Home del Polpo** (firmware 0.8.0): la Home del Polpo può mostrare **Tutto** (tutte le
+app), **Radio** (Infrarossi, Radio 433 MHz, NFC, GPIO e I2C, Script), **Rete** (Wi-Fi, Bluetooth, Rete, BadUSB) o
+**Casa** (Infrarossi, Radio 433 MHz, Rete, Script). File, Diagnostica, Impostazioni e Info ci sono sempre. *Leggi il
+profilo in uso* lo mostra, *Usa questo profilo* lo cambia. Sul Polpo si sceglie anche in *Impostazioni ›
+Profilo*; lì ci sono anche **Fn + Tab** (torna all'app di prima) e **Fn + `** (menu di accensione).
+
 ## 6. Modalità laboratorio
 
 Trasmettere a 433 MHz, scrivere tag NFC, programmare schede, pilotare uscite GPIO e usare app di terze parti
@@ -205,6 +264,10 @@ tastiera, schede della Home, notifiche, hardware dichiarato. In ogni modulo la s
 | Sentinella Wi-Fi: "comando sconosciuto" | Il firmware è più vecchio della 0.7.0: aggiornalo. |
 | Sentinella Wi-Fi: "Qualcuno imita la tua rete" per un router tuo | È un ripetitore o un secondo router non ancora in «Le mie reti»: aggiungi il suo BSSID e salva. |
 | Sentinella Wi-Fi: le mie reti non si salvano | Manca la cartella `/polpo/wifi` sulla microSD: la crea il firmware 0.7.0 all'avvio. |
+| Rete: «Questo Polpo non ha gli strumenti di rete» | Il firmware è più vecchio della 0.8.0: aggiornalo. |
+| Rete: «Il Polpo non lo fa: la rete … non è salvata come tua» | Dispositivi e porte si cercano solo sulla tua rete: se è tua, dimenticala e salvala di nuovo con «È una rete mia». |
+| Rete: «Collegamento non riuscito: password sbagliata» | Dimentica la rete e salvala di nuovo con la password giusta (Polpo Studio non la conosce: non può mostrartela). |
+| Rete: «Il Polpo è occupato … spegni la Sentinella» | La Sentinella Wi-Fi è accesa: spegnila (modulo Sentinella Wi-Fi o sul Polpo) e riprova. |
 | Script: "il Polpo virtuale non può eseguire gli script" | Manca il firmware simulato (`polpo-sim.wasm`): succede solo avviando Polpo Studio dal codice sorgente senza averlo costruito. |
 
 ## 9. Polpo Studio nel telefono (app per Android)
@@ -218,10 +281,12 @@ trasmettere danno gli stessi risultati.
   collegamento sullo schermo del Polpo, come con il PC), oppure il **Polpo virtuale**: il firmware vero eseguito nel
   telefono, con il suo schermo e i suoi tasti per le conferme e un piccolo mondo simulato (modulo Grove, telecomandi,
   tag). Tutto ciò che viene dal Polpo virtuale è segnato **Simulato** e non si invia mai al Polpo vero.
-- **Moduli**: Polpo (informazioni, diagnostica, microSD, reti Wi-Fi e Bluetooth vicine), Script, Infrarossi
+- **Moduli**: Polpo (informazioni, diagnostica, profilo della Home, microSD, reti Wi-Fi e Bluetooth vicine), Script, Infrarossi
   (libreria, telecomandi personali, apprendimento), Radio 433 (ricezione, RAW e analisi, archivio con i tuoi
   dispositivi, editor, report, trasmissione), NFC (lettura e analisi, analizzatore NDEF, archivio, scrittura su tag
-  tuoi), Bluetooth, Sentinella Wi-Fi (dalla 0.7: allarmi, reti viste, canali, le mie reti, rapporto), RFID 125 kHz, iButton, USB (dispositivi collegati, tester di tastiera e mouse, editor
+  tuoi), Bluetooth, Sentinella Wi-Fi (dalla 0.7: allarmi, reti viste, canali, le mie reti, rapporto), Rete (dalla
+  0.8: reti salvate, informazioni, dispositivi e porte della tua rete, ping con grafico, DNS, rapporto; la password
+  si scrive in un campo nascosto e non resta nel telefono), RFID 125 kHz, iButton, USB (dispositivi collegati, tester di tastiera e mouse, editor
   DuckyScript), GPIO (pin e bus I2C della porta Grove, console seriale, schede collegate, Polpo Bridge, calcolatori),
   App (strumenti integrati), Archivio, Sicurezza, Registro, Impostazioni e l'elenco di tutte le funzioni con il loro
   stato nel telefono.

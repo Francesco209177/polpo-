@@ -53,8 +53,9 @@ sempre la frase (o il PIN per il blocco rapido). Anche nel telefono i file espor
 
 Compaiono nei moduli come **Non disponibile**, con il motivo: disturbo radio (jamming) e prove a forza bruta, rolling
 code, recupero di chiavi MIFARE Classic e copie di badge, emulazione di carte e chiavi iButton, scrittura di T5577,
-annunci Bluetooth falsi, avvio dal PC degli script BadUSB, trasmissioni dagli script PolpoScript e **attacchi Wi-Fi**:
-deauth (disconnessioni forzate), reti finte, evil twin, cattura di handshake o PMKID.
+annunci Bluetooth falsi, avvio dal PC degli script BadUSB, trasmissioni dagli script PolpoScript, **attacchi Wi-Fi**:
+deauth (disconnessioni forzate), reti finte, evil twin, cattura di handshake o PMKID, e negli strumenti di rete
+**prove di password, ricerca di vulnerabilità, scansione di reti altrui o di internet**.
 
 ## Sentinella Wi-Fi
 
@@ -66,6 +67,32 @@ gli indirizzi dei dispositivi delle persone non si leggono né si conservano, le
 niente EAPOL, handshake o PMKID. Polpo Studio non salva le reti viste; il rapporto degli allarmi contiene solo i BSSID
 dei router e si salva solo se lo chiedi. Con il Polpo virtuale l'«aria» e gli attacchi sono inventati e segnati
 SIMULATO.
+
+## Rete e strumenti di rete
+
+Dalla 0.8.0 il Polpo si collega alle reti Wi-Fi salvate e offre alcuni strumenti di rete. Le regole sono nel firmware,
+non solo in Polpo Studio:
+
+- **Password delle reti.** Vanno dal PC (o dal telefono) al Polpo **una volta sola**, con `net.save`, e solo dopo la
+  conferma sullo schermo del Polpo («Salvare la rete …?»). **Non tornano mai indietro**: `net.saved` e `net.info`
+  danno solo nomi, «tua sì/no» e indirizzi. Polpo Studio controlla la password prima di inviarla, svuota il campo
+  appena la richiesta parte e **non la conserva**: né nelle impostazioni, né nel registro attività, né nei log, né nei
+  rapporti, né nella memoria del browser nel telefono. Sul Polpo la password resta nella sua memoria interna (NVS),
+  **non cifrata**: chi ha il Polpo in mano può usare le reti salvate e chi legge la sua memoria con strumenti di
+  sviluppo può leggerle. Per toglierla: *Dimentica* nel modulo Rete (o sul Polpo).
+- **Solo sulla tua rete.** La scoperta dei dispositivi (`net.discover`) e il controllo delle porte (`net.ports`)
+  funzionano solo se la rete è salvata come **tua**, solo dentro una rete **privata** (10.x, 172.16–31.x, 192.168.x)
+  e solo nei 254 indirizzi del /24 del Polpo; altrimenti il Polpo risponde `denied` e Studio spiega perché. Niente
+  indirizzi pubblici. «Tua» lo dichiari tu: usala solo per le reti di cui sei responsabile.
+- **Delicati per costruzione.** La scoperta usa richieste ARP e ascolta mDNS e SSDP (solo l'intestazione SERVER,
+  nessuna pagina scaricata). Le porte sono un elenco fisso di 20, un dispositivo per volta, un tentativo di
+  collegamento TCP per porta (300 ms): nessun dato inviato, nessuna prova di password, nessuna ricerca di
+  vulnerabilità. Ping e DNS funzionano verso qualsiasi indirizzo: servono solo a capire se la connessione va.
+- **Sentinella e collegamento** non vanno insieme (il Polpo risponde `busy`): la radio fa una cosa alla volta.
+- Il **rapporto** della rete contiene nomi, indirizzi e MAC dei dispositivi della tua rete (non password) e si salva
+  solo se lo chiedi: nella cassaforte è cifrato, come file di testo no.
+- Con il Polpo virtuale la rete, i dispositivi e la password di prova (`polpo-simulato`) sono inventati e segnati
+  SIMULATO.
 
 ## Modalità laboratorio
 

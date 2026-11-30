@@ -20,6 +20,7 @@ import * as moduloRadio from "./moduli/radio.js";
 import * as moduloNfc from "./moduli/nfc.js";
 import * as moduloBluetooth from "./moduli/bluetooth.js";
 import * as moduloWifi from "./moduli/wifi.js";
+import * as moduloRete from "./moduli/rete.js";
 import * as moduloGpio from "./moduli/gpio.js";
 import * as moduloArchivio from "./moduli/archivio.js";
 import * as moduloApp from "./moduli/app.js";
@@ -389,7 +390,7 @@ document.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click"
 
 // ---------------- moduli ----------------
 
-const MODULI = [moduloPolpo, moduloScript, moduloIr, moduloRadio, moduloNfc, moduloBluetooth, moduloWifi, moduloRfid125, moduloIButton, moduloUsb, moduloGpio, moduloApp, moduloArchivio, moduloSicurezza, moduloAttivita, moduloImpostazioni, moduloFunzioni];
+const MODULI = [moduloPolpo, moduloScript, moduloIr, moduloRadio, moduloNfc, moduloBluetooth, moduloWifi, moduloRete, moduloRfid125, moduloIButton, moduloUsb, moduloGpio, moduloApp, moduloArchivio, moduloSicurezza, moduloAttivita, moduloImpostazioni, moduloFunzioni];
 const schede = $("st-schede"), contenitore = $("st-moduli");
 const istanze = [];
 for (const m of MODULI) {

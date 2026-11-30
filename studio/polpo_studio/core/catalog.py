@@ -49,6 +49,11 @@ MODULES: tuple[ModuleSpec, ...] = (
             C("polpo.diag", "Diagnostica", "Diagnostics",
               "Prova di scrittura sulla microSD e scansione del bus I2C della porta Grove.",
               "microSD write test and Grove I2C bus scan.", R("polpo")),
+            C("polpo.profile", "Profilo della Home del Polpo", "Polpo Home profile",
+              "Quali app mostra la Home del Polpo: tutte, quelle radio, quelle di rete o quelle per la casa. "
+              "File, Diagnostica, Impostazioni e Info ci sono sempre.",
+              "Which apps the Polpo Home shows: all, the radio ones, the network ones or the home ones. "
+              "Files, Diagnostics, Settings and Info are always there.", R("polpo")),
             C("polpo.sd_backup", "Copia di sicurezza della microSD", "microSD backup",
               "Scarica sul PC i file della cartella /polpo (fino a 256 KB per file).",
               "Downloads the /polpo folder files to the PC (up to 256 KB per file).", R("polpo")),
@@ -242,6 +247,53 @@ MODULES: tuple[ModuleSpec, ...] = (
             Capability("wifi.attacks", T("Deauth, reti finte, evil twin, cattura di handshake/PMKID", "Deauth, fake networks, evil twin, handshake/PMKID capture"),
                        T("Disconnettere, ingannare o intercettare le reti e i dispositivi altrui.",
                          "Disconnecting, deceiving or intercepting other people's networks and devices."),
+                       unsupported=SAFETY),
+        ),
+    ),
+    ModuleSpec(
+        "rete",
+        T("Rete", "Network"),
+        T(
+            "Il Polpo si collega alle tue reti Wi-Fi: informazioni, dispositivi e porte comuni della tua rete, ping e DNS.",
+            "The Polpo connects to your Wi-Fi networks: info, devices and common ports on your network, ping and DNS.",
+        ),
+        "rete",
+        (
+            C("net.connect", "Reti salvate e collegamento", "Saved networks and connection",
+              "Le reti Wi-Fi a cui il Polpo si collega, come un telefono (fino a 8). La password va al Polpo una volta sola, "
+              "con conferma sul suo schermo, e non torna mai indietro.",
+              "The Wi-Fi networks the Polpo connects to, like a phone (up to 8). The password goes to the Polpo only once, "
+              "confirmed on its screen, and never comes back.", R("polpo", "polpo.wifi")),
+            C("net.info", "Informazioni sul collegamento", "Connection info",
+              "Rete, segnale, indirizzo del Polpo, router, DNS e se la rete è tua.",
+              "Network, signal, Polpo address, router, DNS and whether the network is yours.", R("polpo", "polpo.wifi")),
+            C("net.discover", "Dispositivi della tua rete", "Devices on your network",
+              "Chi c'è sulla tua rete: indirizzo, nome e servizi (stampanti, Chromecast, condivisioni). Solo su una rete salvata "
+              "come tua, privata, nel /24 del Polpo.",
+              "Who is on your network: address, name and services (printers, Chromecast, shares). Only on a network saved "
+              "as yours, private, within the Polpo's /24.", R("polpo", "polpo.wifi")),
+            C("net.ports", "Porte comuni dei tuoi dispositivi", "Common ports of your devices",
+              "Quali delle 20 porte comuni accettano un collegamento su un dispositivo della tua rete: nessun dato inviato, "
+              "nessuna prova di password.",
+              "Which of the 20 common ports accept a connection on a device of your network: no data sent, no password tried.",
+              R("polpo", "polpo.wifi")),
+            C("net.ping", "Ping con grafico", "Ping with chart",
+              "Il Polpo raggiunge un indirizzo o un nome e misura quanto ci mette: funziona ovunque, per capire se la "
+              "connessione va.",
+              "The Polpo reaches an address or a name and measures how long it takes: works anywhere, to tell whether "
+              "the connection works.", R("polpo", "polpo.wifi")),
+            C("net.dns", "Ricerca DNS", "DNS lookup",
+              "L'indirizzo di un nome, chiesto dal Polpo al DNS della rete.",
+              "The address of a name, asked by the Polpo to the network DNS.", R("polpo", "polpo.wifi")),
+            C("net.signal", "Cercatore di segnale (sul Polpo)", "Signal finder (on the Polpo)",
+              "Sul Polpo, in Wi-Fi › Cercatore di segnale: suona più in fretta man mano che ti avvicini al router scelto.",
+              "On the Polpo, in Wi-Fi › Signal finder: it beeps faster as you get closer to the chosen router.",
+              Route(("polpo", "polpo.wifi"), note=T("si usa sullo schermo del Polpo", "used on the Polpo screen"))),
+            Capability("net.attacks",
+                       T("Prove di password, ricerca di vulnerabilità, scansione di reti altrui o di internet",
+                         "Password guessing, vulnerability scanning, scanning other people's networks or the internet"),
+                       T("Indovinare password, cercare punti deboli o esplorare reti che non sono tue.",
+                         "Guessing passwords, looking for weaknesses or exploring networks that are not yours."),
                        unsupported=SAFETY),
         ),
     ),

@@ -1,8 +1,9 @@
 """Polpo virtuale: un dispositivo SIMULATO che parla Polpo Link come il firmware vero.
 
 Serve per provare Polpo Studio senza hardware e per i test. Tutto ciò che produce è segnato come
-simulato: le reti Wi-Fi, i dispositivi Bluetooth, i codici radio e il tag NFC sono inventati e si
-chiamano "simulato". La validazione delle richieste è la stessa del firmware (file golden).
+simulato: le reti Wi-Fi, i dispositivi Bluetooth, i codici radio, il tag NFC e la piccola rete di casa
+(strumenti di rete della 0.8.0) sono inventati e si chiamano "simulato". La validazione delle richieste
+è la stessa del firmware (file golden).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..protocols import link, ndef, wids
+from ..protocols import link, ndef, rete, wids
 from ..protocols.link import make_error, make_event, make_ok
 from .firmware_sim import FirmwareSim, FirmwareSimUnavailable
 from .scheduler import Handle, Scheduler
@@ -22,7 +23,7 @@ from .scheduler import Handle, Scheduler
 log = logging.getLogger(__name__)
 
 BOARD = "Polpo virtuale (SIMULATO)"
-FIRMWARE = "0.7.0-virtuale"
+FIRMWARE = "0.8.0-virtuale"
 RF_BUDGET_LIMIT_MS = 288_000  # 8% di un'ora, come il firmware
 IR_PROTOCOLS = (
     "NEC", "NECext", "NEC42", "NEC42ext", "Samsung32", "RC5", "RC5X", "RC6",
@@ -111,6 +112,10 @@ class VirtualPolpo:
         self._wids_extra: list[dict[str, Any]] = []  # reti comparse con gli attacchi simulati
         self._wids_bursts: list[dict[str, Any]] = []  # raffiche di disconnessioni in corso
         self._wids_tick: Handle | None = None
+        # Rete (0.8.0): come nella memoria del Polpo vero, le password restano qui dentro e non escono mai.
+        self._net_saved: list[dict[str, Any]] = []
+        self._net_ssid = ""  # la rete a cui è collegato ("" = nessuna); resta collegato anche dopo «bye», come il Polpo
+        self.profile = "tutto"  # il profilo della Home
         self._write_tag(ndef.wrap_tlv(ndef.uri_message("https://example.org/polpo-simulato")))
         if sd_present:
             self._seed(seed_dir or _default_seed_dir())
@@ -504,6 +509,10 @@ class VirtualPolpo:
             return
         if c.startswith("wids."):
             return self._wids(rid, c, a)
+        if c.startswith("net."):
+            return self._net(rid, c, a)
+        if c == "ui.profile":
+            return self._ui_profile(rid, a)
         if c == "gpio.i2c_scan":
             devs = [{"addr": 0x28, "name": I2C_NAMES[0x28]}] if self.rfid2 else []
             return self._ok(rid, {"devices": devs})
@@ -517,6 +526,206 @@ class VirtualPolpo:
         if self._pending == kind:
             self._pending = None
             self._ok(rid, data)
+
+    # ---------------- rete simulata (0.8.0) ----------------
+    # Le reti che il Polpo virtuale «sente» (NET_AIR) e ciò che c'è dentro (NET_LAN): una casa con router, stampante,
+    # TV e NAS; un bar con la rete aperta (non tua); un ufficio con un indirizzo non privato. Regole del contratto
+    # (PROTOCOLLO_POLPO_LINK.md, «Rete e strumenti di rete»): dispositivi e porte solo sulla rete salvata come tua,
+    # privata, nel /24 del Polpo; ping e DNS ovunque; Sentinella e collegamento non vanno insieme.
+
+    def _net_saved_entry(self, ssid: str) -> dict[str, Any] | None:
+        return next((n for n in self._net_saved if n["ssid"] == ssid), None)
+
+    def _net_info(self) -> dict[str, Any]:
+        air = NET_AIR.get(self._net_ssid) if self._net_ssid else None
+        saved = self._net_saved_entry(self._net_ssid) if self._net_ssid else None
+        if air is None or saved is None:
+            return {
+                "connected": False, "ssid": "", "bssid": "", "channel": 0, "rssi": 0, "ip": "", "mask": "", "gateway": "",
+                "dns": [], "mac": NET_MAC, "mine": False, "simulated": True,
+            }  # fmt: skip
+        return {
+            "connected": True, "ssid": self._net_ssid, "bssid": air["bssid"], "channel": air["channel"], "rssi": air["rssi"],
+            "ip": air["ip"], "mask": air["mask"], "gateway": air["gateway"], "dns": list(air["dns"]), "mac": NET_MAC,
+            "mine": saved["mine"], "simulated": True,
+        }  # fmt: skip
+
+    def _net_lan(self) -> list[dict[str, Any]]:
+        air = NET_AIR.get(self._net_ssid)
+        return NET_LAN.get(air["ip"].rsplit(".", 1)[0], []) if air else []
+
+    def _net_denied(self, rid: int, ip: str | None = None) -> bool:
+        """Le regole di net.discover e net.ports: True (e l'errore già inviato) se il Polpo deve rifiutare."""
+        info = self._net_info()
+        # gli stessi motivi del firmware (polpo_core, rete/indirizzi.cpp)
+        if not info["connected"]:
+            self._err(rid, "denied", "il Polpo non è collegato a una rete Wi-Fi")
+        elif not info["mine"]:
+            self._err(rid, "denied", f'la rete "{info["ssid"]}" non è salvata come tua: dispositivi e porte si guardano solo sulla tua rete')
+        elif not rete.ip_privato(info["ip"]):
+            self._err(rid, "denied", f"l'indirizzo del Polpo ({info['ip']}) non è privato: dispositivi e porte si guardano solo in una rete privata")
+        elif ip is not None and not rete.ip_privato(ip):
+            self._err(rid, "denied", f"{ip} è un indirizzo pubblico: le porte si guardano solo nella tua rete privata")
+        elif ip is not None and ip == info["ip"]:
+            self._err(rid, "denied", f"{ip} è il Polpo stesso")
+        elif ip is not None and not rete.stesso_24(ip, info["ip"]):
+            base = info["ip"].rsplit(".", 1)[0]
+            self._err(rid, "denied", f"{ip} è fuori dalla parte di rete permessa ({base}.1 – {base}.254)")
+        else:
+            return False
+        return True
+
+    def _net_later(self, rid: int, seconds: float, data: dict[str, Any]) -> None:
+        self._pending = "net"
+        self._sched.call_later(self._t(seconds), lambda: self._finish("net", rid, data))
+
+    def _net_fail_later(self, rid: int, seconds: float, code: str, msg: str) -> None:
+        def done() -> None:
+            if self._pending == "net":
+                self._pending = None
+                self._err(rid, code, msg)
+
+        self._pending = "net"
+        self._sched.call_later(self._t(seconds), done)
+
+    def _net_resolve(self, name: str) -> list[str]:
+        if name in NET_DNS:
+            return list(NET_DNS[name])
+        if name.endswith(".local"):  # i nomi mDNS dei dispositivi della rete a cui è collegato
+            return [d["ip"] for d in self._net_lan() if d["name"] and d["name"].lower() + ".local" == name]
+        return []
+
+    def _net_ping_replies(self, ip: str, count: int) -> list[dict[str, Any]]:
+        lan = {d["ip"]: d for d in self._net_lan()}
+        info = self._net_info()
+        if ip in lan:
+            base: int | None = lan[ip]["ms"]
+        elif rete.ip_privato(ip) or ip == info["ip"]:
+            base = 1 if ip == info["ip"] else None  # un indirizzo privato dove non c'è nessuno non risponde
+        else:
+            base = 21  # «internet»
+        replies = []
+        for k in range(count):
+            extra = NET_PING_JITTER[k % len(NET_PING_JITTER)]
+            ms = None if base is None or extra is None else base + extra
+            replies.append({"seq": k + 1, "ms": ms})
+        return replies
+
+    def _net(self, rid: int, c: str, a: dict[str, Any]) -> None:
+        if c == "net.saved":
+            return self._ok(rid, {"networks": [{"ssid": n["ssid"], "mine": n["mine"]} for n in self._net_saved], "simulated": True})
+        if c == "net.save":
+            ssid, password, mine = a.get("ssid"), a.get("password", ""), a.get("mine", False)
+            if rete.errore_ssid(ssid) is not None:
+                return self._err(rid, "bad_args", "ssid: un nome da 1 a 32 byte, senza caratteri di controllo")
+            if rete.errore_password(password) is not None:  # il messaggio non ripete mai la password
+                return self._err(rid, "bad_args", "password: da 8 a 63 caratteri, oppure vuota per una rete aperta")
+            if not isinstance(mine, bool):
+                return self._err(rid, "bad_args", "mine: vero o falso")
+            if self._net_saved_entry(ssid) is None and len(self._net_saved) >= rete.MAX_RETI:
+                return self._err(rid, "too_large", "al massimo 8 reti salvate: dimenticane una")
+
+            def then(yes: bool) -> None:
+                if not yes:
+                    return self._err(rid, "denied", "rifiutato sul Polpo")
+                entry = {"ssid": ssid, "password": password, "mine": mine}
+                old = self._net_saved_entry(ssid)
+                if old is None:
+                    self._net_saved.append(entry)
+                else:
+                    old.update(entry)
+                self._ok(rid, {"ssid": ssid, "mine": mine, "simulated": True})
+
+            body = f"Il PC chiede di salvare la rete «{ssid}»{' come TUA' if mine else ''}.\nLa password resta nel Polpo."
+            return self._ask("Salvare la rete?", body, then)
+        if c == "net.forget":
+            ssid = a.get("ssid")
+            if not isinstance(ssid, str) or self._net_saved_entry(ssid) is None:
+                return self._err(rid, "io_error", "rete non salvata sul Polpo")
+            if self._net_ssid == ssid:
+                self._net_ssid = ""
+            self._net_saved = [n for n in self._net_saved if n["ssid"] != ssid]
+            return self._ok(rid)
+        if c == "net.connect":
+            ssid = a.get("ssid")
+            saved = self._net_saved_entry(ssid) if isinstance(ssid, str) else None
+            if saved is None:
+                return self._err(rid, "io_error", "rete non salvata sul Polpo")
+            if self._wids_active:
+                return self._err(rid, "busy", "la Sentinella Wi-Fi sta ascoltando: spegnila prima di collegarti a una rete")
+            air = NET_AIR.get(ssid)
+            if air is None:
+                self._net_ssid = ""
+                return self._net_fail_later(rid, 1.5, "io_error", "rete assente: non si sente")
+            if air["password"] != saved["password"]:
+                self._net_ssid = ""
+                return self._net_fail_later(rid, 1.5, "io_error", "password sbagliata")
+            self._net_ssid = ssid
+            return self._net_later(rid, 1.5, self._net_info())
+        if c == "net.disconnect":
+            self._net_ssid = ""
+            return self._ok(rid)
+        if c == "net.info":
+            return self._ok(rid, self._net_info())
+        if c == "net.discover":
+            if self._net_denied(rid):
+                return
+            devs = [{"ip": d["ip"], "mac": d["mac"], "name": d["name"], "services": list(d["services"])} for d in self._net_lan()]
+            return self._net_later(rid, 3.0, {"devices": devs, "simulated": True})
+        if c == "net.ports":
+            raw = a.get("ip")
+            ip = rete.normalizza_ipv4(raw) if isinstance(raw, str) and raw == raw.strip() else None
+            if ip is None:
+                return self._err(rid, "bad_args", "ip: un indirizzo IPv4 come 192.168.1.20")
+            if self._net_denied(rid, ip):
+                return
+            dev = next((d for d in self._net_lan() if d["ip"] == ip), None)
+            ports = [{"port": p, "service": NET_PORT_NAMES[p]} for p in (dev["ports"] if dev else [])]
+            return self._net_later(rid, 2.0, {"ip": ip, "open": ports, "simulated": True})
+        if c == "net.ping":
+            host, count = a.get("host"), a.get("count", 4)
+            if not isinstance(host, str) or rete.normalizza_host(host) is None:
+                return self._err(rid, "bad_args", "host: un indirizzo IP o un nome")
+            if isinstance(count, bool) or not isinstance(count, int) or not rete.MIN_PING <= count <= rete.MAX_PING:
+                return self._err(rid, "bad_args", "count: da 1 a 10")
+            if not self._net_info()["connected"]:
+                return self._err(rid, "io_error", "il Polpo non è collegato a una rete Wi-Fi")
+            name = rete.normalizza_host(host) or ""
+            ip = rete.normalizza_ipv4(name) or next(iter(self._net_resolve(name)), None)
+            if ip is None:
+                return self._net_fail_later(rid, 0.3, "io_error", "nome non trovato (DNS)")
+            replies = self._net_ping_replies(ip, count)
+            times = [r["ms"] for r in replies if r["ms"] is not None]
+            data = {
+                "ip": ip, "replies": replies, "lost": count - len(times), "min": min(times) if times else None,
+                "avg": round(sum(times) / len(times)) if times else None, "max": max(times) if times else None, "simulated": True,
+            }  # fmt: skip
+            return self._net_later(rid, 0.25 * count, data)
+        if c == "net.dns":
+            name = rete.normalizza_host(a.get("name")) if isinstance(a.get("name"), str) else None
+            if name is None or rete.normalizza_ipv4(name) is not None:
+                return self._err(rid, "bad_args", "name: un nome come esempio.it")
+            if not self._net_info()["connected"]:
+                return self._err(rid, "io_error", "il Polpo non è collegato a una rete Wi-Fi")
+            found = self._net_resolve(name)
+            if not found:
+                return self._net_fail_later(rid, 0.3, "io_error", "nome non trovato (DNS)")
+            return self._net_later(rid, 0.3, {"addresses": found, "simulated": True})
+        self._err(rid, "unknown_cmd", "comando non gestito")
+
+    def _ui_profile(self, rid: int, a: dict[str, Any]) -> None:
+        if "profile" in a:
+            p = a["profile"]
+            if not isinstance(p, str) or p not in rete.PROFILI:
+                return self._err(rid, "bad_args", "profile: tutto, radio, rete o casa")
+            self.profile = p
+        self._ok(rid, {"profile": self.profile, "profiles": list(rete.PROFILI)})
+
+    @property
+    def net_connected_ssid(self) -> str:
+        """La rete a cui è collegato il Polpo virtuale ("" se nessuna): per Polpo Studio e per i test."""
+        return self._net_ssid
+
 
     # ---------------- script (PolpoScript) ----------------
     # A eseguirli è il firmware vero (firmware_sim): qui si fa da tramite, con le stesse risposte del dispositivo.
@@ -918,6 +1127,8 @@ class VirtualPolpo:
         if c == "wids.start":
             if self._wids_active:
                 return self._err(rid, "busy", "la Sentinella Wi-Fi è già accesa")
+            if self._net_ssid:  # come il firmware: la radio è usata per il collegamento alla rete
+                return self._err(rid, "busy", "il Polpo è collegato a una rete Wi-Fi: scollegalo prima di accendere la Sentinella")
             checked = self._wids_check_args(rid, a)
             if checked is None:
                 return
@@ -1096,3 +1307,45 @@ WIDS_AIR: list[dict[str, Any]] = [
 ]
 WIDS_STRENGTH = {"open": 0, "wep": 1, "wpa": 2, "wpa2": 3, "wpa3": 4}
 WIDS_ATTACKS = ("deauth", "twin", "impostor", "beacon_flood")
+
+
+# La rete simulata (0.8.0), con i servizi scritti come li dà il firmware («stampante», «web»…). Indirizzi privati inventati, MAC «amministrati localmente» (02:…), che nessun dispositivo
+# vero usa; per «internet» nomi riservati agli esempi (.example) e indirizzi di documentazione (RFC 5737).
+# La password di «Rete simulata - casa» è «polpo-simulato» (anche questa SIMULATA); «Rete simulata - bar» è aperta.
+NET_MAC = "02:00:00:00:42:42"
+NET_AIR: dict[str, dict[str, Any]] = {
+    "Rete simulata - casa": {"password": "polpo-simulato", "bssid": "02:00:00:00:10:01", "channel": 6, "rssi": -48,
+                             "ip": "192.168.1.42", "mask": "255.255.255.0", "gateway": "192.168.1.1", "dns": ["192.168.1.1"]},
+    "Rete simulata - bar": {"password": "", "bssid": "02:00:00:00:10:05", "channel": 1, "rssi": -66,
+                            "ip": "172.20.4.57", "mask": "255.255.255.0", "gateway": "172.20.4.1", "dns": ["172.20.4.1"]},
+    "Rete simulata - ufficio": {"password": "ufficio-simulato", "bssid": "02:00:00:00:10:03", "channel": 1, "rssi": -77,
+                                "ip": "100.72.9.15", "mask": "255.255.255.0", "gateway": "100.72.9.1", "dns": ["100.72.9.1"]},
+}  # fmt: skip
+NET_LAN: dict[str, list[dict[str, Any]]] = {
+    "192.168.1": [
+        {"ip": "192.168.1.1", "mac": "02:00:00:00:A0:01", "name": "Router simulato", "ms": 3, "ports": [53, 80, 443],
+         "services": ["web", "upnp", "router"]},
+        {"ip": "192.168.1.20", "mac": "02:00:00:00:A0:20", "name": "Stampante-HP", "ms": 6, "ports": [80, 631, 9100],
+         "services": ["stampante", "web"]},
+        {"ip": "192.168.1.30", "mac": "02:00:00:00:A0:30", "name": "TV-Salotto", "ms": 9, "ports": [8443], "services": ["chromecast"]},
+        {"ip": "192.168.1.40", "mac": "02:00:00:00:A0:40", "name": "NAS-Casa", "ms": 4, "ports": [80, 139, 445],
+         "services": ["condivisione", "web"]},
+        {"ip": "192.168.1.55", "mac": "06:00:00:00:A0:55", "name": "", "ms": 12, "ports": [], "services": []},
+    ],
+    "172.20.4": [
+        {"ip": "172.20.4.1", "mac": "02:00:00:00:B0:01", "name": "", "ms": 5, "ports": [53, 80], "services": []},
+        {"ip": "172.20.4.23", "mac": "02:00:00:00:B0:23", "name": "Cassa-Bar", "ms": 8, "ports": [443], "services": ["web"]},
+    ],
+    "100.72.9": [
+        {"ip": "100.72.9.1", "mac": "02:00:00:00:C0:01", "name": "", "ms": 4, "ports": [53], "services": []},
+    ],
+}  # fmt: skip
+NET_DNS: dict[str, list[str]] = {
+    "esempio.it": ["203.0.113.10"],
+    "www.esempio.it": ["203.0.113.10"],
+    "polpo.example": ["198.51.100.7", "198.51.100.8"],
+}
+NET_PORT_NAMES = {21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns", 80: "http", 110: "pop3", 139: "netbios", 143: "imap",
+                  443: "https", 445: "smb", 515: "lpd", 548: "afp", 554: "rtsp", 631: "ipp", 1883: "mqtt", 3389: "rdp",
+                  8080: "http-alt", 8443: "https-alt", 9100: "jetdirect"}  # fmt: skip
+NET_PING_JITTER: tuple[int | None, ...] = (0, 2, None, 1, 5, 0, 3, 1, 2, 4)  # la terza risposta si perde

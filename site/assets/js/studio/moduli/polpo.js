@@ -1,9 +1,12 @@
-// Modulo «Polpo»: informazioni, diagnostica, microSD, reti Wi-Fi e dispositivi Bluetooth vicini (dal Polpo).
+// Modulo «Polpo»: informazioni, diagnostica, profilo della Home, microSD, reti Wi-Fi e dispositivi Bluetooth vicini
+// (dal Polpo).
 import { h, tabella, sostituisci, dimensione } from "../ui.js";
 import { percorsoValido } from "../link/proto.js";
 import { creaZip } from "../zip.js";
 import { schedaFirmware } from "./firmware_polpo.js";
 import { schedaProva } from "./prova_polpo.js";
+import { ErroreLink } from "../link/client.js";
+import * as R from "../protocolli/rete.js";
 
 const WIFI_AUTH = { 0: "aperta", 1: "WEP", 2: "WPA", 3: "WPA2", 4: "WPA/WPA2", 5: "WPA2 Enterprise", 6: "WPA3", 7: "WPA2/WPA3", 8: "WAPI" };
 const MODULI = { ir_tx: "Trasmettitore IR", wifi: "Wi-Fi", ble: "Bluetooth", usb_hid: "Tastiera USB", rfid2: "NFC (RFID2)", rf433: "Radio 433 MHz", ir_unit: "Ricevitore IR" };
@@ -44,6 +47,39 @@ export function crea(ctx) {
       ctx.registro.aggiungi("polpo", `Diagnostica: microSD ${d.sd_test ? "ok" : "con problemi"}, ${(d.i2c || []).length} dispositivi I2C${sim()}.`, d.sd_test ? "ok" : "avviso", ctx.simulato);
     } catch (e) { ctx.avvisa(ctx.testoErrore(e), "errore"); }
   };
+
+  // ---- profilo della Home (ui.profile, firmware 0.8.0) ----
+  const sceltaProfilo = h("select", { "aria-label": "Profilo della Home" }, R.PROFILI.map((p) => h("option", { value: p }, R.nomeProfilo(p))));
+  const appProfilo = h("p", { class: "small" });
+  const profiloInUso = h("p", { class: "small", role: "status", "aria-label": "Profilo in uso sul Polpo" });
+  const mostraApp = () => { appProfilo.textContent = R.testoProfilo(sceltaProfilo.value); };
+  sceltaProfilo.addEventListener("change", mostraApp);
+  const erroreProfilo = (e) => ctx.avvisa(e instanceof ErroreLink ? R.spiegaErrore("ui.profile", e.codice, e.message) : ctx.testoErrore(e), "errore");
+  const applicaProfilo = (d) => {
+    const p = R.profilo(d);
+    if (p.profile && ![...sceltaProfilo.options].some((o) => o.value === p.profile)) {
+      sceltaProfilo.append(h("option", { value: p.profile }, R.nomeProfilo(p.profile))); // un profilo che questa versione non conosce
+    }
+    if (p.profile) sceltaProfilo.value = p.profile;
+    mostraApp();
+    profiloInUso.textContent = `Profilo in uso sul Polpo: ${R.nomeProfilo(p.profile)}${sim()}.`;
+    return R.nomeProfilo(p.profile);
+  };
+  const leggiProfilo = async () => {
+    try {
+      const nome = applicaProfilo(await ctx.richiesta("ui.profile"));
+      ctx.avvisa(`Profilo della Home: ${nome}${sim()}.`, "ok");
+    } catch (e) { erroreProfilo(e); }
+  };
+  const usaProfilo = async () => {
+    let args;
+    try { args = R.argomentiProfilo(sceltaProfilo.value); } catch (e) { ctx.avvisa(e.message, "errore"); return; }
+    try {
+      const nome = applicaProfilo(await ctx.richiesta("ui.profile", args));
+      ctx.avvisa(`La Home del Polpo ora usa il profilo ${nome}${sim()}.`, "ok", "polpo");
+    } catch (e) { erroreProfilo(e); }
+  };
+  mostraApp();
 
   // ---- microSD ----
   let cartella = "/polpo";
@@ -141,6 +177,12 @@ export function crea(ctx) {
   const el = h("div", { class: "st-griglia" },
     ctx.scheda("polpo.info", h("button", { type: "button", class: "btn btn-studio", onclick: leggiInfo }, "Leggi le informazioni"), infoOut),
     ctx.scheda("polpo.diag", h("button", { type: "button", class: "btn btn-ghost", onclick: diagnostica }, "Esegui la diagnostica"), diagOut),
+    ctx.scheda("polpo.profile",
+      h("label", {}, "Profilo ", sceltaProfilo), appProfilo,
+      h("div", { class: "btn-row" },
+        h("button", { type: "button", class: "btn btn-ghost", onclick: leggiProfilo }, "Leggi il profilo in uso"),
+        h("button", { type: "button", class: "btn btn-ghost", onclick: usaProfilo }, "Usa questo profilo")),
+      profiloInUso, h("p", { class: "small" }, "Sul Polpo si sceglie anche in Impostazioni › Profilo.")),
     ctx.scheda("polpo.sd_backup",
       h("div", { class: "btn-row" },
         h("button", { type: "button", class: "btn btn-ghost", onclick: elenca }, "Apri la microSD"),

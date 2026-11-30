@@ -1,4 +1,4 @@
-"""Modulo Polpo: informazioni, diagnostica, microSD (con backup), reti vicine, aggiornamento firmware."""
+"""Modulo Polpo: informazioni, diagnostica, microSD (con backup), reti vicine, aggiornamento firmware, profilo della Home."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QProcess, Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QHeaderView,
     QPlainTextEdit,
@@ -22,10 +23,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...core.i18n import tr
+from ...core.i18n import language, tr
 from ...devices import firmware
 from ...devices.link_client import LinkError, PolpoLinkClient
-from ...protocols import link
+from ...protocols import link, rete
 from ..widgets import Card, human_bytes, label
 from . import common
 from .common import I2C_NAMES, ToolBase, button_row, kv, sim_suffix
@@ -46,6 +47,7 @@ class PolpoTools(ToolBase):
         self.tabs.addTab(self._sd_tab(), tr("microSD", "microSD"))
         self.tabs.addTab(self._scan_tab(), tr("Reti vicine", "Nearby networks"))
         self.tabs.addTab(self._fw_tab(), tr("Firmware", "Firmware"))
+        self.tabs.addTab(self._profile_tab(), tr("Home del Polpo", "Polpo Home"))
         self.finish()
         self.on_connection_changed()
 
@@ -361,6 +363,83 @@ class PolpoTools(ToolBase):
             self.say(tr("{n} dispositivi trovati", "{n} devices found", n=len(devs)) + sim_suffix(self.simulated))
 
         self.req("ble.scan", {"ms": 4000}, ok)
+
+    # ---------------- profilo della Home (ui.profile, firmware 0.8.0) ----------------
+
+    def _profile_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(
+            label(
+                tr(
+                    "La Home del Polpo può mostrare tutte le app o solo un gruppo. File, Diagnostica, Impostazioni e Info ci sono "
+                    "sempre. Sul Polpo si sceglie anche in Impostazioni › Profilo.",
+                    "The Polpo Home can show all the apps or just a group. Files, Diagnostics, Settings and Info are always there. "
+                    "On the Polpo it can also be chosen in Settings › Profile.",
+                ),
+                muted=True,
+                wrap=True,
+            )
+        )
+        self.profile_box = QComboBox()
+        self.profile_box.setAccessibleName(tr("Profilo della Home", "Home profile"))
+        for p in rete.PROFILI:
+            self.profile_box.addItem(rete.nome_profilo(p, language()), p)
+        self.profile_box.currentIndexChanged.connect(lambda _i: self._show_profile_apps())
+        row, _ = button_row((tr("Leggi il profilo in uso", "Read the profile in use"), self.read_profile), (tr("Usa questo profilo", "Use this profile"), self.set_profile))
+        row.insertWidget(0, self.profile_box)
+        v.addLayout(row)
+        self.profile_apps = label("", wrap=True, selectable=True)
+        v.addWidget(self.profile_apps)
+        self.profile_now = label("", wrap=True, selectable=True)
+        self.profile_now.setAccessibleName(tr("Profilo in uso sul Polpo", "Profile in use on the Polpo"))
+        v.addWidget(self.profile_now)
+        v.addStretch(1)
+        self._show_profile_apps()
+        return w
+
+    def _show_profile_apps(self) -> None:
+        self.profile_apps.setText(rete.testo_profilo(self.profile_box.currentData(), language()))
+
+    def _profile_error(self, e: BaseException) -> None:
+        text = rete.spiega_errore("ui.profile", e.code, e.msg, language()) if isinstance(e, LinkError) else str(e)
+        self.say(text, True)
+        self.ctx.activity.add("polpo", text, "errore", self.simulated)
+
+    def _apply_profile(self, d: dict) -> str:
+        pr = rete.profilo(d)
+        now = pr["profile"]
+        i = self.profile_box.findData(now)
+        if i < 0 and now:  # un profilo che questa versione di Polpo Studio non conosce: si mostra com'è
+            self.profile_box.addItem(rete.nome_profilo(now, language()), now)
+            i = self.profile_box.count() - 1
+        if i >= 0:
+            self.profile_box.setCurrentIndex(i)
+        name = rete.nome_profilo(now, language())
+        self.profile_now.setText(tr("Profilo in uso sul Polpo: {n}.", "Profile in use on the Polpo: {n}.", n=name) + sim_suffix(self.simulated))
+        return name
+
+    def read_profile(self) -> None:
+        def ok(d: dict) -> None:
+            name = self._apply_profile(d)
+            self.say(tr("Profilo della Home: {n}.", "Home profile: {n}.", n=name) + sim_suffix(self.simulated))
+
+        self.req("ui.profile", None, ok, err=self._profile_error)
+
+    def set_profile(self) -> None:
+        try:
+            args = rete.argomenti_profilo(self.profile_box.currentData(), language())
+        except rete.ValoreNonValido as e:
+            self.say(str(e), True)
+            return
+
+        def ok(d: dict) -> None:
+            name = self._apply_profile(d)
+            text = tr("La Home del Polpo ora usa il profilo {n}.", "The Polpo Home now uses the {n} profile.", n=name)
+            self.say(text + sim_suffix(self.simulated))
+            self.ctx.activity.add("polpo", text, "ok", self.simulated)
+
+        self.req("ui.profile", args, ok, err=self._profile_error)
 
     # ---------------- firmware ----------------
 
