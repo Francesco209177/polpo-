@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "apps/rete_runner.h"
 #include "apps/script_runner.h"
 #include "apps/wids_runner.h"
 #include "board_pins.h"
@@ -21,6 +22,7 @@
 #include "hal/ble.h"
 #include "hal/grove.h"
 #include "hal/ir.h"
+#include "hal/net.h"
 #include "hal/nfc.h"
 #include "hal/rf433.h"
 #include "link/porta.h"
@@ -30,7 +32,9 @@
 #include "polpo/link/link_proto.h"
 #include "polpo/nfc/ndef.h"
 #include "polpo/nfc/type2.h"
+#include "polpo/rete/indirizzi.h"
 #include "polpo/rf/subghz.h"
+#include "polpo/ui_model/profili.h"
 #include "polpo/util/hex.h"
 #include "polpo/wids/sentinella.h"
 
@@ -68,12 +72,13 @@ uint32_t last_code_ms = 0;
 uint32_t wids_stats_ms = 0;  // ultimo evento wids.stats
 
 struct Pending {
-    enum Kind { None, Confirm, Wifi, Ble, NfcWrite } kind = None;
+    enum Kind { None, Confirm, Wifi, Ble, NfcWrite, NetConnect, NetJob } kind = None;
     uint32_t id = 0;
     Port* port = nullptr;  // chi aspetta la risposta
     uint32_t deadline = 0;
     std::vector<uint8_t> tlv;
     std::string what;
+    rete_runner::Job net_job = rete_runner::Job::None;  // NetJob: quale lavoro di rete aspetta la risposta
 };
 Pending pending;
 
@@ -105,6 +110,8 @@ public:
         : title_(std::move(title)), body_(std::move(body)), still_there_(std::move(still_there)), done_(std::move(done)),
           deadline_(millis() + 20000) {}
     uint32_t redraw_interval_ms() const override { return 500; }
+    // Una richiesta del PC si risponde qui e basta: Fn + Tab e Fn + ` non la scavalcano (Fn + ` vale «No», come `).
+    bool global_keys() const override { return false; }
     void tick(uint32_t now) override {
         if (!answered_ && (static_cast<int32_t>(now - deadline_) >= 0 || !still_there_())) finish(false);
     }
@@ -575,7 +582,7 @@ void finish_wifi() {
         o["auth"] = static_cast<int>(WiFi.encryptionType(i));
     }
     WiFi.scanDelete();
-    WiFi.mode(WIFI_OFF);
+    net::scan_radio_off();  // la radio si spegne solo se il Polpo non è collegato a una rete
     if (n < 0) return reply_err(id, "io_error", "scansione Wi-Fi non riuscita");
     reply_ok(id, d);
 }
@@ -614,6 +621,7 @@ void on_wids_alarm(const polpo::wids::Alarm& a) {
 
 void cmd_wids_start(uint32_t id, JsonObjectConst a) {
     if (wids_runner::active()) return reply_err(id, "busy", "la Sentinella Wi-Fi è già accesa");
+    if (net::active()) return reply_err(id, "busy", "il Polpo è collegato a una rete Wi-Fi: scollegalo con net.disconnect");
     JsonVariantConst ch = a["channel"];
     if (!ch.isNull() && (!ch.is<int>() || ch.as<int>() < 0 || ch.as<int>() > 13))
         return reply_err(id, "bad_args", "channel: 0 (tutti, a salti) oppure un canale da 1 a 13");
@@ -631,6 +639,224 @@ void cmd_wids_start(uint32_t id, JsonObjectConst a) {
     activity = channel ? "Sentinella Wi-Fi: canale " + std::to_string(channel) : std::string("Sentinella Wi-Fi: tutti i canali");
     JsonDocument d;
     d["channel"] = channel;
+    reply_ok(id, d);
+}
+
+// ---------------- rete (net.*) ----------------
+// Le password entrano solo con net.save (conferma sullo schermo) e non escono mai: net.saved dà solo nomi e «tua».
+// Dispositivi e porte solo sulla rete salvata come tua (polpo/rete/indirizzi.h), altrimenti `denied` con il motivo.
+// Collegamento, scoperta, porte, ping e DNS rispondono alla fine (nel frattempo `busy`).
+
+std::string ip_text(uint32_t ip) { return polpo::rete::format_ipv4(ip); }
+
+void fill_net_info(JsonDocument& d) {
+    const net::Info i = net::info();
+    d["connected"] = i.connected;
+    d["ssid"] = i.ssid;
+    d["bssid"] = i.bssid;
+    d["channel"] = i.channel;
+    d["rssi"] = i.rssi;
+    d["ip"] = i.connected ? ip_text(i.ip) : std::string();
+    d["mask"] = i.connected ? ip_text(i.mask) : std::string();
+    d["gateway"] = i.connected ? ip_text(i.gateway) : std::string();
+    JsonArray dns = d["dns"].to<JsonArray>();
+    for (uint32_t x : i.dns) dns.add(ip_text(x));
+    d["mac"] = i.mac;
+    const polpo::rete::SavedNetwork* n = rete_runner::find(rete_runner::ssid());
+    d["mine"] = i.connected && n && n->mine;
+}
+
+bool connected_or_reply(uint32_t id) {
+    if (net::state() == net::State::Connected) return true;
+    reply_err(id, "io_error", "il Polpo non è collegato a una rete Wi-Fi (net.connect)");
+    return false;
+}
+
+void wait_net_job(uint32_t id, rete_runner::Job job, const std::string& what) {
+    pending.kind = Pending::NetJob;
+    pending.id = id;
+    pending.port = reply_to;
+    pending.net_job = job;
+    activity = what;
+}
+
+void cmd_net_save(uint32_t id, JsonObjectConst a) {
+    if (!a["ssid"].is<const char*>()) return reply_err(id, "bad_args", "manca ssid");
+    if (!a["password"].isNull() && !a["password"].is<const char*>()) return reply_err(id, "bad_args", "password dev'essere un testo");
+    if (!a["mine"].isNull() && !a["mine"].is<bool>()) return reply_err(id, "bad_args", "mine dev'essere vero o falso");
+    polpo::rete::SavedNetwork n;
+    n.ssid = a["ssid"].as<const char*>();
+    n.password = a["password"] | "";
+    n.mine = a["mine"] | false;
+    if (const char* bad = polpo::rete::check_ssid(n.ssid)) return reply_err(id, "bad_args", bad);
+    if (const char* bad = polpo::rete::check_password(n.password)) return reply_err(id, "bad_args", bad);
+    if (!rete_runner::find(n.ssid) && rete_runner::saved().size() >= polpo::rete::kMaxSaved)
+        return reply_err(id, "too_large", "ci sono già 8 reti salvate: dimenticane una con net.forget");
+    // La password non compare sullo schermo: solo il nome e «tua» / «non tua».
+    ask("Salvare la rete?",
+        "Salvare la rete \"" + n.ssid + "\"?\n" +
+            (n.mine ? "Come rete tua: si potranno cercare dispositivi e porte." : "Come rete non tua: solo collegamento, ping e DNS."),
+        id, [id, n](bool yes) {
+            if (!yes) return reply_err(id, "denied", "rifiutato sul Polpo");
+            std::string why;
+            const auto r = rete_runner::save(n, why);
+            if (r == polpo::rete::SavedList::Put::Full) return reply_err(id, "too_large", why.c_str());
+            if (r == polpo::rete::SavedList::Put::Invalid) return reply_err(id, "bad_args", why.c_str());
+            sound::ok();
+            reply_ok(id);
+        });
+}
+
+void cmd_net_connect(uint32_t id, JsonObjectConst a) {
+    const std::string ssid = a["ssid"] | "";
+    if (ssid.empty()) return reply_err(id, "bad_args", "manca ssid");
+    if (net::state() == net::State::Connected && rete_runner::ssid() == ssid) {
+        JsonDocument d;
+        fill_net_info(d);
+        return reply_ok(id, d);
+    }
+    switch (rete_runner::connect(ssid)) {
+        case rete_runner::Refusal::None: break;
+        case rete_runner::Refusal::NotSaved: return reply_err(id, "bad_args", rete_runner::refusal_text(rete_runner::Refusal::NotSaved));
+        case rete_runner::Refusal::Sentinella: return reply_err(id, "busy", rete_runner::refusal_text(rete_runner::Refusal::Sentinella));
+        default: return reply_err(id, "io_error", rete_runner::refusal_text(rete_runner::Refusal::Radio));
+    }
+    pending.kind = Pending::NetConnect;
+    pending.id = id;
+    pending.port = reply_to;
+    activity = "Collegamento a " + ssid;
+}
+
+void finish_net_connect() {
+    const net::State st = net::state();
+    if (st == net::State::Connecting) return;
+    const uint32_t id = pending.id;
+    pending.kind = Pending::None;
+    activity.clear();
+    if (st != net::State::Connected) {
+        const std::string why = net::failure().empty() ? std::string("collegamento non riuscito") : net::failure();
+        return reply_err(id, "io_error", why.c_str());
+    }
+    settings::add_xp(1);
+    JsonDocument d;
+    fill_net_info(d);
+    reply_ok(id, d);
+}
+
+void cmd_net_discover(uint32_t id) {
+    if (rete_runner::job() != rete_runner::Job::None) return reply_err(id, "busy", "c'è già un'altra ricerca in corso");
+    const polpo::rete::Verdict v = rete_runner::discover_start();
+    if (!v.ok) return reply_err(id, "denied", v.reason.c_str());
+    wait_net_job(id, rete_runner::Job::Discover, "Dispositivi della rete");
+}
+
+void cmd_net_ports(uint32_t id, JsonObjectConst a) {
+    uint32_t ip = 0;
+    if (!polpo::rete::parse_ipv4(a["ip"] | "", ip)) return reply_err(id, "bad_args", "ip: un indirizzo come 192.168.1.40");
+    if (rete_runner::job() != rete_runner::Job::None) return reply_err(id, "busy", "c'è già un'altra ricerca in corso");
+    const polpo::rete::Verdict v = rete_runner::ports_start(ip);
+    if (!v.ok) return reply_err(id, "denied", v.reason.c_str());
+    wait_net_job(id, rete_runner::Job::Ports, "Porte di " + ip_text(ip));
+}
+
+void cmd_net_ping(uint32_t id, JsonObjectConst a) {
+    const std::string host = a["host"] | "";
+    uint32_t ip = 0;
+    if (!polpo::rete::parse_ipv4(host, ip) && !polpo::rete::valid_hostname(host))
+        return reply_err(id, "bad_args", "host: un indirizzo (192.168.1.1) o un nome (esempio.it)");
+    JsonVariantConst c = a["count"];
+    if (!c.isNull() && (!c.is<int>() || c.as<int>() < 1 || c.as<int>() > polpo::rete::kMaxPings))
+        return reply_err(id, "bad_args", "count: da 1 a 10");
+    const uint8_t count = c.isNull() ? 4 : c.as<uint8_t>();
+    if (!connected_or_reply(id)) return;
+    if (rete_runner::job() != rete_runner::Job::None) return reply_err(id, "busy", "c'è già un'altra ricerca in corso");
+    std::string why;
+    if (!rete_runner::ping_start(host, count, why)) return reply_err(id, "io_error", why.c_str());
+    wait_net_job(id, rete_runner::Job::Ping, "Ping " + host);
+}
+
+void cmd_net_dns(uint32_t id, JsonObjectConst a) {
+    const std::string name = a["name"] | "";
+    if (!polpo::rete::valid_hostname(name)) return reply_err(id, "bad_args", "name: un nome come www.esempio.it");
+    if (!connected_or_reply(id)) return;
+    if (rete_runner::job() != rete_runner::Job::None) return reply_err(id, "busy", "c'è già un'altra ricerca in corso");
+    std::string why;
+    if (!rete_runner::dns_start(name, why)) return reply_err(id, "io_error", why.c_str());
+    wait_net_job(id, rete_runner::Job::Dns, "DNS " + name);
+}
+
+// La fine di un lavoro di rete: la risposta dipende da quale era.
+void finish_net_job() {
+    const rete_runner::Job job = rete_runner::job();
+    if (job != rete_runner::Job::None) return;
+    const uint32_t id = pending.id;
+    const rete_runner::Job done = pending.net_job;
+    pending.kind = Pending::None;
+    activity.clear();
+    JsonDocument d;
+    if (done == rete_runner::Job::Discover) {
+        JsonArray arr = d["devices"].to<JsonArray>();
+        for (const polpo::rete::Device& dev : rete_runner::devices().devices()) {
+            JsonObject o = arr.add<JsonObject>();
+            o["ip"] = ip_text(dev.ip);
+            o["mac"] = dev.mac;
+            o["name"] = dev.name;
+            JsonArray sv = o["services"].to<JsonArray>();
+            for (const auto& x : dev.services) sv.add(x);
+        }
+    } else if (done == rete_runner::Job::Ports) {
+        if (rete_runner::ports_tested() < polpo::rete::kCommonPortCount)
+            return reply_err(id, "io_error", "la rete è caduta durante la prova delle porte");
+        JsonArray arr = d["open"].to<JsonArray>();
+        for (uint16_t port : rete_runner::open_ports()) {
+            JsonObject o = arr.add<JsonObject>();
+            o["port"] = port;
+            const polpo::rete::CommonPort* p = polpo::rete::find_port(port);
+            o["service"] = p ? p->service : "";
+        }
+    } else if (done == rete_runner::Job::Ping) {
+        if (!rete_runner::ping_error().empty()) return reply_err(id, "io_error", rete_runner::ping_error().c_str());
+        const auto& ms = rete_runner::ping_ms();
+        const polpo::rete::PingStats s = polpo::rete::ping_stats(ms);
+        d["ip"] = ip_text(rete_runner::ping_ip());
+        JsonArray arr = d["replies"].to<JsonArray>();
+        for (size_t i = 0; i < ms.size(); ++i) {
+            JsonObject o = arr.add<JsonObject>();
+            o["seq"] = i + 1;
+            if (ms[i] < 0) o["ms"] = nullptr;
+            else o["ms"] = ms[i];
+        }
+        d["lost"] = s.lost;
+        if (s.received) {
+            d["min"] = s.min;
+            d["avg"] = s.avg;
+            d["max"] = s.max;
+        } else {
+            d["min"] = nullptr;
+            d["avg"] = nullptr;
+            d["max"] = nullptr;
+        }
+    } else {
+        if (rete_runner::dns_addresses().empty()) return reply_err(id, "io_error", "nome non trovato");
+        JsonArray arr = d["addresses"].to<JsonArray>();
+        for (uint32_t ip : rete_runner::dns_addresses()) arr.add(ip_text(ip));
+    }
+    reply_ok(id, d);
+}
+
+void cmd_ui_profile(uint32_t id, JsonObjectConst a) {
+    JsonVariantConst p = a["profile"];
+    if (!p.isNull()) {
+        polpo::Profile chosen = polpo::Profile::Tutto;
+        if (!p.is<const char*>() || !polpo::profile_from_name(p.as<const char*>(), chosen))
+            return reply_err(id, "bad_args", "profile: tutto, radio, rete o casa");
+        settings::get().profile = static_cast<uint8_t>(chosen);
+        settings::save();
+    }
+    JsonDocument d;
+    d["profile"] = polpo::profile_name(polpo::profile_from_index(settings::get().profile));
+    JsonArray all = d["profiles"].to<JsonArray>();
+    for (uint8_t i = 0; i < polpo::kProfileCount; ++i) all.add(polpo::profile_name(static_cast<polpo::Profile>(i)));
     reply_ok(id, d);
 }
 
@@ -890,11 +1116,40 @@ void handle(polpo::link::Request& r) {
         polpo::wids::state_to_json(wids_runner::sentinella(), wids_runner::active(), wids_runner::channel(), d);
         return reply_ok(id, d);
     }
+    if (c == "net.saved") {
+        JsonDocument d;
+        JsonArray arr = d["networks"].to<JsonArray>();
+        for (const auto& n : rete_runner::saved()) {  // nomi e «tua»: le password non escono mai dal Polpo
+            JsonObject o = arr.add<JsonObject>();
+            o["ssid"] = n.ssid;
+            o["mine"] = n.mine;
+        }
+        return reply_ok(id, d);
+    }
+    if (c == "net.save") return cmd_net_save(id, a);
+    if (c == "net.forget") {
+        if (!rete_runner::forget(a["ssid"] | "")) return reply_err(id, "bad_args", "rete non salvata");
+        return reply_ok(id);
+    }
+    if (c == "net.connect") return cmd_net_connect(id, a);
+    if (c == "net.disconnect") {
+        rete_runner::disconnect();
+        return reply_ok(id);
+    }
+    if (c == "net.info") {
+        JsonDocument d;
+        fill_net_info(d);
+        return reply_ok(id, d);
+    }
+    if (c == "net.discover") return cmd_net_discover(id);
+    if (c == "net.ports") return cmd_net_ports(id, a);
+    if (c == "net.ping") return cmd_net_ping(id, a);
+    if (c == "net.dns") return cmd_net_dns(id, a);
+    if (c == "ui.profile") return cmd_ui_profile(id, a);
     if (c == "wifi.scan") {
         // La radio sta ascoltando per la Sentinella: una scansione la farebbe saltare da un canale all'altro.
         if (wids_runner::active()) return reply_err(id, "busy", "la Sentinella Wi-Fi sta ascoltando: fermala con wids.stop");
-        WiFi.mode(WIFI_STA);
-        WiFi.disconnect();
+        net::scan_radio_on();  // collegato a una rete: la scansione non la stacca
         if (WiFi.scanNetworks(true, true) != WIFI_SCAN_RUNNING) return reply_err(id, "io_error", "scansione non avviata");
         pending.kind = Pending::Wifi;
         pending.id = id;
@@ -943,6 +1198,7 @@ void stop_all_hardware() {
     nfc::end();
     ble::end();
     wids_runner::stop();  // la Sentinella accesa dal PC (spegne anche la modalità promiscua)
+    rete_runner::disconnect();  // il Wi-Fi in stazione e i lavori di rete
     WiFi.mode(WIFI_OFF);
     grove::release();
     activity.clear();
@@ -1062,6 +1318,8 @@ void poll(uint32_t now) {
         case Pending::Wifi: finish_wifi(); break;
         case Pending::Ble: finish_ble(); break;
         case Pending::NfcWrite: finish_nfc_write(); break;
+        case Pending::NetConnect: finish_net_connect(); break;
+        case Pending::NetJob: finish_net_job(); break;
         default: break;
     }
     if (session.active()) {

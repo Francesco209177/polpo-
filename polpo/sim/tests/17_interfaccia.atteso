@@ -1,0 +1,92 @@
+schermo scrivania ec899423
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"suono","hz":330,"ms":180}
+schermo impostazioni-profilo 095f7d65
+schermo profilo-radio 9f37b9fd
+schermo menu-radio 18ce4323
+schermo menu-rete 4f3e4cfe
+schermo menu-casa 5286687b
+schermo menu-tutto 3e1caa96
+schermo wifi a484fa0e
+schermo rete 1cf639c0
+schermo fn-tab-wifi a484fa0e
+schermo fn-tab-rete 1cf639c0
+schermo menu-sotto-la-rete 74bae5fe
+schermo fn-tab-dalla-home 1cf639c0
+schermo menu-accensione-sopra-il-testo 7581901a
+schermo testo-intatto 32dce2e5
+schermo menu-accensione 7581901a
+schermo schermo-spento 59b14845
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"luminosita","valore":0}
+schermo schermo-riacceso d2997cf6
+evento {"tipo":"luminosita","valore":170}
+schermo conferma-a-schermo-spento d9eb384b
+schermo dopo-la-conferma d2997cf6
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"luminosita","valore":0}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"luminosita","valore":170}
+schermo app-chiusa 397e8b3f
+schermo sospeso 59b14845
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"luminosita","valore":0}
+evento {"tipo":"polpo.sonno","modo":"leggero","risveglio":"G0"}
+schermo ancora-sospeso 59b14845
+schermo risvegliato 08e9ab11
+evento {"tipo":"polpo.risveglio"}
+evento {"tipo":"luminosita","valore":170}
+schermo spento 59b14845
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"luminosita","valore":0}
+evento {"tipo":"polpo.sonno","modo":"profondo","risveglio":"G0"}
+schermo riacceso 8594b87e
+evento {"tipo":"polpo.risveglio"}
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"polpo.riavvio"}
+schermo menu-chiuso 621bd2de
+schermo prova-tastiera-fn-tab c0b6e939
+schermo prova-tastiera-fn-esc 7f3f60f5
+script {"ok":true}
+script {"ok":true}
+conta suono=3
+evento {"tipo":"script.print","riga":0,"testo":"primo: tab"}
+evento {"tipo":"script.print","riga":0,"testo":"secondo: indietro"}
+evento {"tipo":"script.end","riga":3,"testo":""}
+< {"id":1,"ok":false,"error":{"code":"denied","msg":"collegamento rifiutato sul Polpo"}}
+schermo fn-tab-collegato-al-pc 7f503b1c
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":330,"ms":180}
+< {"id":2,"ok":true,"data":{"proto":1,"firmware":"0.7.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":18,"sd":{"ok":true,"total":8.589935e9,"used":327680},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":3,"ok":true,"data":{"profile":"tutto","profiles":["tutto","radio","rete","casa"]}}
+< {"id":4,"ok":true,"data":{"profile":"casa","profiles":["tutto","radio","rete","casa"]}}
+< {"id":5,"ok":false,"error":{"code":"bad_args","msg":"profile: tutto, radio, rete o casa"}}
+< {"id":6,"ok":false,"error":{"code":"bad_args","msg":"profile: tutto, radio, rete o casa"}}
+< {"id":7,"ok":true,"data":{}}
+< {"ev":"link.closed","data":{"reason":"closed_on_device"}}
+schermo menu-casa-dal-pc a6510d7c
+stato 6808 byte
+--- riavvio
+carica ok
+schermo menu-casa-dopo-il-riavvio a6510d7c

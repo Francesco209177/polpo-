@@ -11,7 +11,8 @@ Il firmware è scritto da zero, con interfaccia in italiano e una mascotte origi
 | NFC 13,56 MHz: identificazione carte, lettura NTAG/Ultralight, scrittura NDEF | Unit RFID2 |
 | BadUSB: script DuckyScript con layout IT/US | USB-C integrato |
 | Bluetooth: scansione, telecomando multimediale | integrato |
-| Wi-Fi: scansione reti, grafico dei canali e Sentinella (allarmi contro deauth, reti gemelle e reti finte, solo ascolto) | integrato |
+| Wi-Fi: scansione reti, grafico dei canali, Sentinella (allarmi contro deauth, reti gemelle e reti finte, solo ascolto) e Cercatore di segnale | integrato |
+| Rete: reti salvate, collegamento, informazioni, dispositivi e porte comuni della **tua** rete, ping con grafico, DNS | integrato |
 | GPIO: scanner I2C, monitor pin | porta Grove |
 
 Esclusi di proposito:
@@ -20,7 +21,8 @@ Esclusi di proposito:
 - copia di rolling code;
 - forza bruta;
 - deauth Wi-Fi;
-- spam Bluetooth.
+- spam Bluetooth;
+- prove di password e ricerca di vulnerabilità sulle reti (dispositivi e porte solo sulla rete salvata come tua).
 
 ## Sito
 

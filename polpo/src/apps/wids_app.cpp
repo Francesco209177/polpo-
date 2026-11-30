@@ -8,11 +8,13 @@
 #include <memory>
 
 #include "apps/apps.h"
+#include "apps/rete_runner.h"
 #include "apps/wids_runner.h"
 #include "core/settings.h"
 #include "core/sound.h"
 #include "core/storage.h"
 #include "core/widgets.h"
+#include "hal/net.h"
 #include "hal/wifi_sniffer.h"
 #include "polpo/wifi/channels.h"
 
@@ -40,6 +42,7 @@ std::vector<MyNetwork> g_memory_mine;  // senza microSD
 
 bool start(Owner who, uint8_t channel, const std::vector<MyNetwork>& mine, AlarmListener on_alarm) {
     if (g_owner != Owner::None || who == Owner::None || channel > 13) return false;
+    if (net::active()) return false;  // collegato a una rete: la radio è in stazione (vedi Rete)
     // prima la Sentinella, poi la radio: nessuna trama può avere un tempo precedente all'accensione
     g_sentinella.reset(new polpo::wids::Sentinella());
     g_sentinella->reset(millis());
@@ -506,6 +509,10 @@ public:
         g_banner_on = false;
         g_save = false;  // «Salva gli allarmi» vale per un ascolto alla volta
         g_saved_seq = 0;
+        if (net::active()) {  // Wi-Fi in stazione e Sentinella non vanno insieme: la radio è una sola
+            busy_ssid_ = rete_runner::ssid();
+            return;
+        }
         g_mine = wids_runner::saved_mine();
         ok_ = wids_runner::start(wids_runner::Owner::App, g_last_setting, g_mine, on_alarm);
         if (!ok_ && g_last_setting != 0) {  // il canale scelto l'altra volta non va più: si riparte dal salto
@@ -548,6 +555,14 @@ public:
         ui::header("Sentinella Wi-Fi", ui::kAccent2);
         ui::text(6, ui::kContentY + 2, "Solo ascolto: non trasmette nulla.", ui::kDim);
         const auto* s = wids_runner::sentinella();
+        if (!busy_ssid_.empty()) {
+            ui::wrap(6, ui::kContentY + 24, ui::kW - 12,
+                     "Il Polpo è collegato alla rete \"" + busy_ssid_ +
+                         "\": la Sentinella non si accende. Scollegalo prima (app Rete, Scollega).",
+                     ui::kWarn, 14, 5);
+            ui::footer("` indietro");
+            return;
+        }
         if (!ok_ || !s) {
             ui::wrap(6, ui::kContentY + 24, ui::kW - 12, "Wi-Fi non disponibile: la radio non è partita.", ui::kErr);
             ui::footer("` indietro");
@@ -581,6 +596,7 @@ public:
 
 private:
     bool ok_ = false;
+    std::string busy_ssid_;  // collegato a questa rete: Sentinella spenta
 };
 
 }  // namespace

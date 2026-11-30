@@ -5,7 +5,8 @@
     check_script.py --pila     in più: quanta pila usa, nel caso peggiore, il compilatore sul Cardputer
 
 1. RECINTO. Uno script può usare schermo, tasti, suoni, orologio e i file della propria cartella. Non deve poter
-   trasmettere (radio, infrarossi, NFC), scrivere come tastiera USB, usare Bluetooth o Wi-Fi, né parlare con il PC.
+   trasmettere (radio, infrarossi, NFC), scrivere come tastiera USB, usare Bluetooth, Wi-Fi o la rete (socket, lwIP),
+   né parlare con il PC.
    Il linguaggio non ha funzioni per farlo (lo fissa un test); qui si controlla che il codice che lo esegue non
    includa nemmeno i moduli che lo fanno, così nessuno può aggiungerle per sbaglio.
 
@@ -38,6 +39,12 @@ VIETATI = [
     r"\bWire\b", r"\bHTTPClient\b",
     # la radio Wi-Fi in ascolto (Sentinella): uno script non deve poterla accendere né leggerne le trame
     r"\bwifi_sniffer::", r"\bwids_runner::", r"\besp_wifi_\w*",
+    # la rete (dalla 0.8.0): niente Wi-Fi in stazione, socket, lwIP, ping, DNS, mDNS né reti salvate
+    r"\bnet::", r"\brete_runner::", r"\bpolpo::rete\b", r"\blwip_\w*", r"\betharp_\w*", r"\besp_ping_\w*",
+    r"\besp_netif_\w*", r"\bsocket\s*\(", r"\bsendto\s*\(", r"\brecvfrom\s*\(", r"\bgetaddrinfo\b",
+    r"\bgethostbyname\b", r"\b(?:Network|WiFi|Async)(?:UDP|Client|Server)\b", r"\bMDNS\b", r"\bhostByName\b",
+    # sonno e riavvio: uno script non spegne il Polpo
+    r"\bpower::", r"\besp_(?:deep|light)_sleep\w*", r"\besp_restart\b",
 ]
 
 
@@ -117,7 +124,8 @@ def main() -> int:
     for g in guai:
         print("ERRORE:", g, file=sys.stderr)
     if not guai:
-        print("PolpoScript: il codice che esegue gli script non tocca radio, infrarossi, NFC, USB, Bluetooth, Wi-Fi né il PC")
+        print("PolpoScript: il codice che esegue gli script non tocca radio, infrarossi, NFC, USB, Bluetooth, Wi-Fi, "
+              "la rete né il PC")
     return 1 if guai else 0
 
 

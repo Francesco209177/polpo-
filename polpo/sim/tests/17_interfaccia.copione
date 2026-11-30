@@ -1,0 +1,174 @@
+# Interfaccia della 0.8.0: profili della Home (Impostazioni e ui.profile), Fn + Tab per tornare all'ultima app usata,
+# Fn + ` per il menu di accensione (schermo spento, sonno leggero e profondo con risveglio dal tasto laterale G0, chiudi
+# l'app, riavvia). Nel simulatore il sonno e il riavvio sono eventi (polpo.sonno, polpo.risveglio, polpo.riavvio).
+# Le scorciatoie non rompono le schermate di testo; prova della tastiera e programmi PolpoScript ricevono i tasti.
+attendi 500
+# appena acceso Fn + Tab non ha un'app a cui tornare: solo il suono d'errore
+tasto fn+tab
+schermo scrivania
+eventi
+# --- profili: Impostazioni › Profilo della Home, da Tutto a Radio, Rete, Casa e di nuovo Tutto ---
+tasto ok
+ripeti 2 tasto su
+tasto ok
+ripeti 6 tasto giu
+schermo impostazioni-profilo
+tasto ok
+schermo profilo-radio
+tasto indietro
+schermo menu-radio
+tasto ok
+ripeti 6 tasto giu
+tasto ok
+tasto indietro
+schermo menu-rete
+tasto ok
+ripeti 6 tasto giu
+tasto ok
+tasto indietro
+schermo menu-casa
+tasto ok
+ripeti 6 tasto giu
+tasto ok
+tasto indietro
+schermo menu-tutto
+# --- Fn + Tab tra due app: Wi-Fi e Rete ---
+ripeti 6 tasto su
+tasto ok
+schermo wifi
+tasto indietro
+tasto giu
+tasto ok
+schermo rete
+tasto fn+tab
+schermo fn-tab-wifi
+tasto fn+tab
+schermo fn-tab-rete
+tasto indietro
+schermo menu-sotto-la-rete
+# dalla Home, Fn + Tab riapre l'ultima app usata
+tasto fn+tab
+schermo fn-tab-dalla-home
+# --- le scorciatoie non rompono una schermata di testo: Fn + ` apre e chiude il menu, il testo resta ---
+ripeti 2 tasto giu
+tasto ok
+tasto giu
+tasto ok
+scrivi Casa
+tasto fn+indietro
+schermo menu-accensione-sopra-il-testo
+tasto fn+indietro
+scrivi -2
+schermo testo-intatto
+tasto indietro
+# --- menu di accensione: spegni lo schermo (un tasto qualsiasi lo riaccende e non fa altro) ---
+tasto fn+indietro
+schermo menu-accensione
+tasto ok
+attendi 200
+schermo schermo-spento
+eventi
+tasto x
+attendi 200
+schermo schermo-riacceso
+eventi
+# a schermo spento arriva una conferma di Polpo Link: lo schermo si riaccende da solo
+tasto fn+indietro
+tasto ok
+attendi 200
+seriale {"id":1,"cmd":"hello","args":{"client":"prova interfaccia"}}
+attendi 200
+schermo conferma-a-schermo-spento
+tasto ok
+attendi 300
+schermo dopo-la-conferma
+eventi
+# --- chiudi l'app: si torna alla scrivania ---
+tasto fn+indietro
+ripeti 3 tasto giu
+tasto ok
+attendi 200
+schermo app-chiusa
+# --- sospendi: si risveglia solo con G0 ---
+tasto ok
+tasto fn+indietro
+tasto giu
+tasto ok
+attendi 300
+schermo sospeso
+eventi
+tasto ok
+attendi 300
+schermo ancora-sospeso
+eventi
+tasto g0
+attendi 300
+schermo risvegliato
+eventi
+# --- spegni (sonno profondo): G0 riaccende ---
+tasto fn+indietro
+ripeti 2 tasto giu
+tasto ok
+attendi 300
+schermo spento
+eventi
+tasto g0
+attendi 300
+schermo riacceso
+eventi
+# --- riavvia ---
+tasto fn+indietro
+ripeti 4 tasto giu
+tasto ok
+attendi 300
+eventi
+# Fn + ` di nuovo chiude il menu
+tasto fn+indietro
+tasto fn+indietro
+schermo menu-chiuso
+# --- la prova della tastiera riceve anche Fn + Tab e Fn + ` ---
+tasto ok
+ripeti 3 tasto su
+tasto ok
+tasto giu
+tasto ok
+tasto fn+tab
+schermo prova-tastiera-fn-tab
+tasto fn+indietro
+schermo prova-tastiera-fn-esc
+tasto g0
+# --- un programma PolpoScript riceve i tasti: Fn + Tab è "tab", Fn + ` è "indietro" ---
+script {"cmd":"scrivi","file":"/polpo/script/tasti.polpo","testo":"t = aspetta_tasto()\nscrivi(\"primo:\", t)\nscrivi(\"secondo:\", aspetta_tasto())\n"}
+script {"cmd":"apri","file":"/polpo/script/tasti.polpo"}
+attendi 200
+conta
+tasto fn+tab
+tasto fn+indietro
+attendi 200
+eventi
+tasto ok
+attendi 200
+# --- profilo dal PC (ui.profile); durante la sessione Fn + Tab non cambia app ---
+seriale {"id":2,"cmd":"hello","args":{"client":"prova interfaccia"}}
+attendi 200
+tasto destra
+tasto ok
+attendi 300
+tasto fn+tab
+schermo fn-tab-collegato-al-pc
+eventi
+seriale {"id":3,"cmd":"ui.profile"}
+seriale {"id":4,"cmd":"ui.profile","args":{"profile":"casa"}}
+seriale {"id":5,"cmd":"ui.profile","args":{"profile":"ufficio"}}
+seriale {"id":6,"cmd":"ui.profile","args":{"profile":3}}
+seriale {"id":7,"cmd":"bye"}
+attendi 300
+tasto ok
+schermo menu-casa-dal-pc
+stato {TMP}/profilo.bin
+---
+# il profilo resta dopo il riavvio
+carica {TMP}/profilo.bin
+attendi 500
+tasto ok
+schermo menu-casa-dopo-il-riavvio

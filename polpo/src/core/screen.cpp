@@ -15,6 +15,7 @@ void ScreenStack::apply_pending() {
         pending_.erase(pending_.begin());
         switch (op.kind) {
             case Op::Push:
+                if (!stack_.empty()) stack_.back()->on_pause();
                 stack_.push_back(std::move(op.screen));
                 stack_.back()->on_enter();
                 stack_.back()->invalidate();
@@ -56,8 +57,10 @@ void ScreenStack::run_once(uint32_t now) {
     if (!s) return;
     InputEvent ev;
     while (input.pop(ev)) {
-        s->on_event(ev);
-        s->invalidate();
+        if (!(global_ && s->global_keys() && global_(ev))) {
+            s->on_event(ev);
+            s->invalidate();
+        }
         if (!pending_.empty()) break;  // la schermata è cambiata: gli altri eventi aspettano
     }
     apply_pending();

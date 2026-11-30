@@ -139,6 +139,8 @@ bool TextInputScreen::allowed(char c) const {
                    c == '-' || c == ' ';
         case Kind::Url:
             return c != ' ' && c != '`';
+        case Kind::Password:
+            return c != '`';  // ` chiude la schermata: le password con ` si salvano da Polpo Studio
         default:
             return c != '`';
     }
@@ -178,8 +180,16 @@ void TextInputScreen::draw() {
     ui::panel(4, ui::kContentY + 8, ui::kW - 8, 40);
     const bool cursor_on = (millis() / 500) % 2 == 0;
     std::string shown = text_;
+    if (kind_ == Kind::Password) {  // la password non si vede mai: un pallino per carattere (● c'è nel carattere efont)
+        shown.clear();
+        for (size_t i = 0; i < text_.size(); ++i) shown += "\xE2\x97\x8F";
+    }
     // Mostra la parte finale se il testo non entra in due righe.
-    while (ui::text_width(shown) > 2 * (ui::kW - 20) && shown.size() > 1) shown.erase(0, 1);
+    while (ui::text_width(shown) > 2 * (ui::kW - 20) && shown.size() > 1) {
+        size_t n = 1;  // un carattere intero alla volta (UTF-8)
+        while (n < shown.size() && (static_cast<uint8_t>(shown[n]) & 0xC0) == 0x80) ++n;
+        shown.erase(0, n);
+    }
     const int lines = ui::wrap(10, ui::kContentY + 12, ui::kW - 20, shown + (cursor_on ? "_" : " "), ui::kFg, 15, 2);
     (void)lines;
     char count[24];
@@ -187,6 +197,7 @@ void TextInputScreen::draw() {
     ui::text_right(ui::kW - 6, ui::kContentY + 52, count, ui::kDim);
     if (kind_ == Kind::FileName) ui::text(6, ui::kContentY + 52, "lettere, numeri, _ e -", ui::kDim);
     if (kind_ == Kind::Url) ui::text(6, ui::kContentY + 52, "es. https://example.com", ui::kDim);
+    if (kind_ == Kind::Password) ui::text(6, ui::kContentY + 52, "8-63 caratteri, vuota se aperta", ui::kDim);
     ui::footer("OK conferma   DEL cancella   ` annulla");
 }
 

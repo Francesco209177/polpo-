@@ -1,7 +1,10 @@
 # App «Script»: le mini-app in PolpoScript girano nel firmware vero; G0 le ferma sempre.
 attendi 500
 tasto ok
-ripeti 7 tasto giu
+# Script è la nona voce della Home: dal fondo si arriva prima (cinque su, più l'attesa di due tasti: il tempo,
+# e quindi i numeri a caso degli script, resta quello di sempre)
+ripeti 5 tasto su
+attendi 240
 schermo menu-con-script
 tasto ok
 attendi 200

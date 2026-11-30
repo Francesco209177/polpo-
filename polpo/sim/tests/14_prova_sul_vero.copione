@@ -1,7 +1,7 @@
 # Prova sul vero: la prova guidata in undici passi nel mondo simulato, con il rapporto salvato sulla microSD.
 attendi 500
 tasto ok
-ripeti 9 tasto giu
+ripeti 10 tasto giu
 tasto ok
 attendi 200
 schermo diagnostica

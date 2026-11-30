@@ -5,7 +5,8 @@
 //
 // Righe del copione:
 //   attendi <ms>            fa passare il tempo
-//   tasto <nome>            preme e rilascia: ok indietro su giu sinistra destra tab canc spazio g0, oppure un carattere
+//   tasto <nome>            preme e rilascia: ok indietro su giu sinistra destra tab canc spazio g0, oppure un carattere;
+//                           con «fn+» davanti (es. «tasto fn+tab», «tasto fn+indietro») tiene premuto anche Fn
 //   tieni <nome> <ms>       tiene premuto
 //   scrivi <testo>          batte il testo un tasto alla volta
 //   mondo <json>            comando al mondo simulato (vedi sim/mondo.cpp); stampa la risposta
@@ -40,6 +41,7 @@ namespace {
 struct Posto {
     int fila, colonna;
     bool maiuscolo;
+    bool fn = false;  // con il tasto Fn (fila 2, colonna 0)
 };
 
 const char* const kFile[4] = {"`1234567890-=\b", "\tqwertyuiop[]\\", "\x01\x02" "asdfghjkl;'\n", "\x03\x04\x05zxcvbnm,./ "};
@@ -55,6 +57,11 @@ bool trova(char c, Posto& p) {
 }
 
 bool posto_di(const std::string& nome, Posto& p) {
+    if (nome.size() > 3 && nome.compare(0, 3, "fn+") == 0) {
+        if (!posto_di(nome.substr(3), p) || p.maiuscolo) return false;
+        p.fn = true;
+        return true;
+    }
     if (nome == "ok") return trova('\n', p);
     if (nome == "indietro") return trova('`', p);
     if (nome == "su") return trova(';', p);
@@ -69,11 +76,13 @@ bool posto_di(const std::string& nome, Posto& p) {
 
 void premi(const Posto& p, uint32_t ms) {
     sim_avanza(sim_occupato());  // come una persona: si aspetta che il Polpo abbia finito prima di premere
+    if (p.fn) sim_tasto(2, 0, 1);  // Fn
     if (p.maiuscolo) sim_tasto(2, 1, 1);  // Maiusc
     sim_tasto(p.fila, p.colonna, 1);
     sim_avanza(ms);
     sim_tasto(p.fila, p.colonna, 0);
     if (p.maiuscolo) sim_tasto(2, 1, 0);
+    if (p.fn) sim_tasto(2, 0, 0);
     sim_avanza(sim_occupato() + 60);  // il rilascio va visto dal firmware, altrimenti la pressione successiva non conta
 }
 

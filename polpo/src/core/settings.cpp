@@ -21,6 +21,7 @@ void load() {
     g.ir_repeats = prefs.getUChar("irrep", 1);
     g.rf_repeats = prefs.getUChar("rfrep", 8);
     g.ble_link = prefs.getBool("blelink", false);
+    g.profile = prefs.getUChar("profilo", 0);
     g.xp = prefs.getUInt("xp", 0);
     g.boots = prefs.getUInt("boots", 0);
     prefs.end();
@@ -28,6 +29,7 @@ void load() {
     if (g.ir_repeats < 1 || g.ir_repeats > 5) g.ir_repeats = 1;
     if (g.rf_repeats < 3 || g.rf_repeats > 20) g.rf_repeats = 8;
     if (static_cast<uint8_t>(g.layout) > 1) g.layout = polpo::KbLayout::IT;
+    if (g.profile > 3) g.profile = 0;
 }
 
 void save() {
@@ -38,6 +40,7 @@ void save() {
     prefs.putUChar("irrep", g.ir_repeats);
     prefs.putUChar("rfrep", g.rf_repeats);
     prefs.putBool("blelink", g.ble_link);
+    prefs.putUChar("profilo", g.profile);
     prefs.putUInt("xp", g.xp);
     prefs.putUInt("boots", g.boots);
     prefs.end();

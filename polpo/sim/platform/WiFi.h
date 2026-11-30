@@ -1,4 +1,6 @@
-// Polpo — simulatore: Wi-Fi. Solo la scansione, con reti inventate dal mondo simulato (nessuna rete vera viene letta).
+// Polpo — simulatore: Wi-Fi. Solo la scansione, con reti inventate dal mondo simulato (nessuna rete vera viene letta);
+// anche su un solo canale e per un solo BSSID (Cercatore di segnale). Il collegamento a una rete (stazione) è in
+// sim/hal/net.cpp.
 #pragma once
 #include <Arduino.h>
 typedef enum {
@@ -21,7 +23,8 @@ class SimWiFi {
   public:
     bool mode(wifi_mode_t m);
     bool disconnect(bool = false, bool = false) { return true; }
-    int16_t scanNetworks(bool asincrona = false, bool nascoste = false);
+    int16_t scanNetworks(bool asincrona = false, bool nascoste = false, bool passiva = false, uint32_t ms_per_canale = 300,
+                         uint8_t canale = 0, const char* ssid = nullptr, const uint8_t* bssid = nullptr);
     int16_t scanComplete();
     void scanDelete();
     String SSID(uint8_t i);

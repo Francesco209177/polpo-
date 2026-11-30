@@ -1,9 +1,10 @@
 // Polpo — firmware multi-tool per M5Stack Cardputer.
-// Infrarossi, radio 433 MHz, NFC, BadUSB, Bluetooth, Wi-Fi e GPIO, con interfaccia in italiano.
+// Infrarossi, radio 433 MHz, NFC, BadUSB, Bluetooth, Wi-Fi, rete e GPIO, con interfaccia in italiano.
 // Da usare solo su dispositivi propri o con autorizzazione.
 #include <M5Cardputer.h>
 
 #include "apps/apps.h"
+#include "apps/rete_runner.h"
 #include "apps/wids_runner.h"
 #include "core/gfx.h"
 #include "core/input.h"
@@ -28,12 +29,14 @@ void setup() {
     settings::load();
     settings::get().boots++;
     settings::save();
+    rete_runner::begin();  // Wi-Fi «non persistente» prima di ogni altro uso, e le reti salvate
 
     ui::begin();
     ui::set_brightness(settings::get().brightness);
     storage::begin();
     pclink::begin();
 
+    nav.set_global_keys(on_global_key);  // Fn + Tab (ultima app) e Fn + ` (menu di accensione)
     open_desktop();
 }
 
@@ -42,6 +45,7 @@ void loop() {
     const uint32_t now = millis();
     input.update(now);
     wids_runner::poll(now);  // la Sentinella Wi-Fi, solo se accesa dall'app o da Polpo Link
+    rete_runner::poll(now);  // il collegamento Wi-Fi e i lavori di rete (dispositivi, porte, ping, DNS)
     pclink::poll(now);
     nav.run_once(now);
     delay(5);

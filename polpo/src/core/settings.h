@@ -12,6 +12,7 @@ struct Settings {
     uint8_t ir_repeats = 1;  // invii per pressione (1..5)
     uint8_t rf_repeats = 8;  // ripetizioni di un codice 433 MHz (3..20)
     bool ble_link = false;   // Polpo Link via Bluetooth (spento di serie)
+    uint8_t profile = 0;     // profilo della Home: 0 tutto, 1 radio, 2 rete, 3 casa (polpo/ui_model/profili.h)
     uint32_t xp = 0;         // esperienza della mascotte
     uint32_t boots = 0;
 };

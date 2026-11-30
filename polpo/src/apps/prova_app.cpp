@@ -20,6 +20,7 @@
 #include "hal/ble.h"
 #include "hal/grove.h"
 #include "hal/ir.h"
+#include "hal/net.h"
 #include "polpo/ir/ir_codec.h"
 #include "polpo/prova/rapporto.h"
 
@@ -71,6 +72,9 @@ public:
         else if (id_is("bluetooth")) tick_ble(now);
         else if (id_is("durata")) tick_durata(now);
     }
+
+    // Durante la prova della tastiera ogni tasto conta: niente scorciatoie globali (Fn + Tab, Fn + `).
+    bool global_keys() const override { return finito_ || !id_is("tastiera") || domanda_; }
 
     void on_event(const InputEvent& ev) override {
         if (finito_) {
@@ -289,8 +293,7 @@ private:
     // ---- Wi-Fi: solo una scansione ----
     void avvia_wifi() {
         in_corso_ = true;
-        WiFi.mode(WIFI_STA);
-        WiFi.disconnect();
+        net::scan_radio_on();  // se il Polpo è collegato a una rete, la scansione non la stacca
         WiFi.scanNetworks(true, true);
     }
     void tick_wifi(uint32_t now) {
@@ -298,7 +301,7 @@ private:
         const int16_t n = WiFi.scanComplete();
         if (n == WIFI_SCAN_RUNNING && now - t_passo_ < 12000) return;
         WiFi.scanDelete();
-        WiFi.mode(WIFI_OFF);
+        net::scan_radio_off();
         rapporto_.dati(idx_)["reti"] = n < 0 ? 0 : n;
         if (n < 0) return esito_auto(false, "La scansione Wi-Fi non è riuscita.");
         esito_auto(true, n == 0 ? "Nessuna rete: va bene se intorno non ce ne sono."
@@ -391,7 +394,7 @@ private:
         }
         if (id_is("wifi") && in_corso_) {
             WiFi.scanDelete();
-            WiFi.mode(WIFI_OFF);
+            net::scan_radio_off();
         }
         if (id_is("bluetooth") && in_corso_) ble::end();
     }

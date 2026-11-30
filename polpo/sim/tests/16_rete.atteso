@@ -1,0 +1,127 @@
+schermo rete-non-collegato 1cf639c0
+schermo reti-salvate-vuoto 51a6a00a
+schermo scegli-la-rete df2e7bdf
+schermo password-a-puntini 0c5da26b
+schermo e-una-rete-tua 284768cd
+schermo rete-salvata c44affa1
+schermo reti-salvate-una 74d92537
+schermo password-sbagliata 20e05ded
+evento {"tipo":"luminosita","valore":170}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.collegamento","ssid":"Casa-Bianchi","esito":"password sbagliata"}
+evento {"tipo":"suono","hz":330,"ms":180}
+schermo collegato-informazioni 30e0b483
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.collegamento","ssid":"Casa-Bianchi","esito":"collegato","ip":"192.168.1.23"}
+evento {"tipo":"suono","hz":1760,"ms":60}
+schermo rete-collegata f960ab02
+schermo dispositivi-in-cerca d1b9c928
+schermo dispositivi e39dbbba
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.scoperta","arp":253,"primo":"192.168.1.1","ultimo":"192.168.1.254","mdns":11,"ssdp":1}
+evento {"tipo":"suono","hz":1760,"ms":60}
+schermo stampante 76281814
+schermo porte-in-corso a67b2eb4
+schermo porte-stampante 91b1a7e9
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":21,"ms":23965}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":22,"ms":24265}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":23,"ms":24565}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":25,"ms":24865}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":53,"ms":25165}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":80,"ms":25465}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":110,"ms":25765}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":139,"ms":26065}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":143,"ms":26365}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":443,"ms":26665}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":445,"ms":26965}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":515,"ms":27265}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":548,"ms":27565}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":554,"ms":27865}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":631,"ms":28165}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":1883,"ms":28465}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":3389,"ms":28765}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":8080,"ms":29065}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":8443,"ms":29365}
+evento {"tipo":"rete.porta","ip":"192.168.1.40","porta":9100,"ms":29665}
+evento {"tipo":"suono","hz":1760,"ms":60}
+mondo {"ok":true,"lan":"Casa-Bianchi","ip":"192.168.1.23","dispositivi":5}
+schermo ping-proposta 240f0119
+schermo ping-a-meta 7c443eee
+schermo ping-grafico 3580f0cc
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.dns","nome":"www.esempio.it"}
+evento {"tipo":"rete.ping","ip":"93.184.216.34","richieste":10}
+evento {"tipo":"suono","hz":1760,"ms":60}
+schermo dns-trovato 5c8a590d
+schermo dns-non-trovato e0ad9f89
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.dns","nome":"posta.esempio.it"}
+evento {"tipo":"suono","hz":1760,"ms":60}
+evento {"tipo":"suono","hz":2400,"ms":12}
+evento {"tipo":"rete.dns","nome":"nessuno.esempio.it"}
+evento {"tipo":"suono","hz":330,"ms":180}
+schermo sentinella-occupata 4738ed88
+< {"id":1,"ok":true,"data":{"proto":1,"firmware":"0.7.0","board":"Cardputer Adv","battery":82,"charging":false,"heap_free":215040,"uptime_s":53,"sd":{"ok":true,"total":8.589935e9,"used":294912},"modules":{"ir_tx":"available","wifi":"available","ble":"available","usb_hid":"available","rfid2":"missing","rf433":"unverifiable","ir_unit":"unverifiable"},"rf_budget":{"used_ms":0,"limit_ms":288000},"level":1,"layout":"IT","via":"usb"}}
+< {"id":2,"ok":true,"data":{"networks":[{"ssid":"Casa-Bianchi","mine":true}]}}
+< {"id":3,"ok":true,"data":{"connected":true,"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"rssi":-48,"ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1","dns":["192.168.1.1"],"mac":"34:85:18:50:4F:4C","mine":true}}
+< {"id":4,"ok":false,"error":{"code":"busy","msg":"il Polpo è collegato a una rete Wi-Fi: scollegalo con net.disconnect"}}
+schermo salvare-la-rete 5124dbb3
+< {"id":6,"ok":true,"data":{"pong":true,"proto":1}}
+< {"id":5,"ok":true,"data":{}}
+schermo salvare-la-rete-tua 53af6970
+< {"id":7,"ok":false,"error":{"code":"denied","msg":"rifiutato sul Polpo"}}
+< {"id":8,"ok":false,"error":{"code":"bad_args","msg":"la password deve avere almeno 8 caratteri"}}
+< {"id":9,"ok":true,"data":{"networks":[{"ssid":"Casa-Bianchi","mine":true},{"ssid":"Bar-Centrale","mine":false}]}}
+< {"id":10,"ok":true,"data":{"devices":[{"ip":"192.168.1.1","mac":"A4:91:B1:2C:10:5D","name":"router","services":["upnp","router"]},{"ip":"192.168.1.40","mac":"F4:39:09:6D:22:B8","name":"Stampante ufficio","services":["stampante"]},{"ip":"192.168.1.51","mac":"F4:F5:D8:3A:6E:12","name":"TV Soggiorno","services":["chromecast","upnp"]},{"ip":"192.168.1.60","mac":"00:11:32:AB:CD:EF","name":"NAS di casa","services":["condivisione","web"]},{"ip":"192.168.1.77","mac":"6A:14:9F:20:3B:11","name":"","services":[]}]}}
+< {"id":11,"ok":true,"data":{"open":[{"port":22,"service":"ssh"},{"port":80,"service":"http"},{"port":139,"service":"netbios"},{"port":443,"service":"https"},{"port":445,"service":"smb"},{"port":548,"service":"afp"}]}}
+< {"id":12,"ok":false,"error":{"code":"denied","msg":"8.8.8.8 è un indirizzo pubblico: le porte si guardano solo nella tua rete privata"}}
+< {"id":13,"ok":false,"error":{"code":"denied","msg":"192.168.1.23 è il Polpo stesso"}}
+< {"id":14,"ok":false,"error":{"code":"denied","msg":"192.168.2.40 è fuori dalla parte di rete permessa (192.168.1.1 - 192.168.1.254)"}}
+conta rete.porta=20 rete.scoperta=1 suono=6
+< {"id":15,"ok":true,"data":{"ip":"93.184.216.34","replies":[{"seq":1,"ms":25},{"seq":2,"ms":26},{"seq":3,"ms":27},{"seq":4,"ms":null},{"seq":5,"ms":29}],"lost":1,"min":25,"avg":27,"max":29}}
+< {"id":16,"ok":true,"data":{"addresses":["93.184.216.34"]}}
+< {"id":17,"ok":false,"error":{"code":"bad_args","msg":"count: da 1 a 10"}}
+evento {"tipo":"rete.dns","nome":"www.esempio.it"}
+evento {"tipo":"rete.ping","ip":"93.184.216.34","richieste":5}
+evento {"tipo":"rete.dns","nome":"www.esempio.it"}
+mondo {"ok":true,"lan":"Bar-Centrale","ip":"192.168.1.23","dispositivi":5}
+< {"id":18,"ok":true,"data":{"connected":false,"ssid":"","bssid":"","channel":0,"rssi":0,"ip":"","mask":"","gateway":"","dns":[],"mac":"34:85:18:50:4F:4C","mine":false}}
+< {"id":19,"ok":true,"data":{"connected":true,"ssid":"Bar-Centrale","bssid":"02:BA:00:00:00:01","channel":6,"rssi":-48,"ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1","dns":["192.168.1.1"],"mac":"34:85:18:50:4F:4C","mine":false}}
+< {"id":20,"ok":false,"error":{"code":"denied","msg":"la rete \"Bar-Centrale\" non è salvata come tua: dispositivi e porte si guardano solo sulla tua rete"}}
+< {"id":21,"ok":false,"error":{"code":"denied","msg":"la rete \"Bar-Centrale\" non è salvata come tua: dispositivi e porte si guardano solo sulla tua rete"}}
+< {"id":22,"ok":true,"data":{"ip":"192.168.1.1","replies":[{"seq":1,"ms":1},{"seq":2,"ms":1}],"lost":0,"min":1,"avg":1,"max":1}}
+< {"id":23,"ok":true,"data":{"pong":true,"proto":1}}
+mondo {"ok":true,"lan":"Casa-Bianchi","ip":"85.10.20.30","dispositivi":5}
+< {"id":24,"ok":true,"data":{"connected":true,"ssid":"Casa-Bianchi","bssid":"A4:91:B1:2C:10:5E","channel":6,"rssi":-48,"ip":"85.10.20.30","mask":"255.255.255.0","gateway":"85.10.20.1","dns":["192.168.1.1"],"mac":"34:85:18:50:4F:4C","mine":true}}
+< {"id":25,"ok":false,"error":{"code":"denied","msg":"l'indirizzo del Polpo (85.10.20.30) non è privato: dispositivi e porte si guardano solo in una rete privata"}}
+< {"id":26,"ok":false,"error":{"code":"denied","msg":"l'indirizzo del Polpo (85.10.20.30) non è privato: dispositivi e porte si guardano solo in una rete privata"}}
+< {"id":27,"ok":false,"error":{"code":"io_error","msg":"rete assente: il Polpo non la vede"}}
+< {"id":28,"ok":false,"error":{"code":"bad_args","msg":"rete non salvata: salvala prima (con la sua password)"}}
+< {"id":29,"ok":true,"data":{}}
+< {"id":30,"ok":false,"error":{"code":"bad_args","msg":"rete non salvata"}}
+< {"id":31,"ok":true,"data":{"networks":[{"ssid":"Casa-Bianchi","mine":true}]}}
+evento {"tipo":"rete.collegamento","ssid":"Casa-Bianchi","esito":"rete persa: la rete non risponde più (segnale perso)"}
+evento {"tipo":"rete.collegamento","ssid":"Bar-Centrale","esito":"collegato","ip":"192.168.1.23"}
+evento {"tipo":"rete.ping","ip":"192.168.1.1","richieste":2}
+evento {"tipo":"rete.collegamento","ssid":"Bar-Centrale","esito":"rete persa: la rete non risponde più (segnale perso)"}
+evento {"tipo":"rete.collegamento","ssid":"Casa-Bianchi","esito":"collegato","ip":"85.10.20.30"}
+evento {"tipo":"rete.collegamento","ssid":"Bar-Centrale","esito":"rete assente: il Polpo non la vede"}
+< {"id":32,"ok":true,"data":{}}
+< {"ev":"link.closed","data":{"reason":"closed_on_device"}}
+stato 6779 byte
+--- riavvio
+carica ok
+schermo rete-dopo-il-riavvio 13866dd8
+schermo reti-salvate-dopo-il-riavvio 74d92537

@@ -1,11 +1,16 @@
-// Polpo — desktop con la mascotte e menu principale.
+// Polpo — desktop con la mascotte, menu principale (la Home, secondo il profilo) e Fn + Tab (ultima app usata).
 #include <cstdio>
 
 #include "apps/apps.h"
 #include "apps/mascot.h"
 #include "core/settings.h"
+#include "core/sound.h"
 #include "core/storage.h"
 #include "core/widgets.h"
+#include "link/link.h"
+#include "polpo/ui_model/profili.h"
+
+using polpo::HomeApp;
 
 namespace {
 
@@ -75,24 +80,102 @@ private:
     uint32_t poke_ = 0;
 };
 
+// Le voci della Home, nel loro ordine. Il profilo ne nasconde alcune (polpo/ui_model/profili.h).
+struct HomeEntry {
+    HomeApp app;
+    const char* label;
+    const char* right;
+    void (*open)();
+};
+const HomeEntry kEntries[] = {
+    {HomeApp::Infrarossi, "Infrarossi", "IR", open_ir_app},
+    {HomeApp::Radio433, "Radio 433 MHz", "RF", open_rf_app},
+    {HomeApp::Nfc, "NFC", "13,56", open_nfc_app},
+    {HomeApp::BadUsb, "BadUSB", "USB", open_badusb_app},
+    {HomeApp::Bluetooth, "Bluetooth", "BLE", open_ble_app},
+    {HomeApp::Wifi, "Wi-Fi", "2,4 GHz", open_wifi_app},
+    {HomeApp::Rete, "Rete", "IP", open_net_app},
+    {HomeApp::Gpio, "GPIO e I2C", "Grove", open_gpio_app},
+    {HomeApp::Script, "Script", "mini-app", open_script_app},
+    {HomeApp::File, "File", "SD", open_files_app},
+    {HomeApp::Diagnostica, "Diagnostica", "", open_diag_app},
+    {HomeApp::Impostazioni, "Impostazioni", "", open_settings_app},
+    {HomeApp::Info, "Info", "", open_about_app},
+};
+
+polpo::RecentApps g_recent;
+
+polpo::Profile profile() { return polpo::profile_from_index(settings::get().profile); }
+
+void launch(HomeApp app) {
+    for (const HomeEntry& e : kEntries)
+        if (e.app == app) {
+            g_recent.opened(app);
+            e.open();
+            return;
+        }
+}
+
+class MainMenuScreen : public MenuScreen {
+public:
+    explicit MainMenuScreen(HomeApp select) : MenuScreen("Menu") { rebuild(select); }
+    // Si torna alla Home: l'app è chiusa. Il profilo può essere cambiato (Impostazioni o Polpo Link).
+    void on_resume() override {
+        g_recent.closed();
+        rebuild(selected_app());
+    }
+
+private:
+    HomeApp selected_app() const {
+        return model_.selected >= 0 && model_.selected < static_cast<int>(apps_.size()) ? apps_[model_.selected] : HomeApp::Infrarossi;
+    }
+    void rebuild(HomeApp keep) {
+        const polpo::Profile p = profile();
+        title_ = p == polpo::Profile::Tutto ? "Menu" : std::string("Menu · ") + polpo::profile_title(p);
+        apps_ = polpo::home_apps(p);
+        std::vector<MenuItem> items;
+        int select = 0;
+        for (size_t i = 0; i < apps_.size(); ++i) {
+            for (const HomeEntry& e : kEntries)
+                if (e.app == apps_[i]) {
+                    const HomeApp app = e.app;
+                    items.push_back({e.label, e.right, [app] { launch(app); }});
+                }
+            if (apps_[i] == keep) select = static_cast<int>(i);
+        }
+        set_items(items);
+        model_.select(select);
+    }
+    std::vector<HomeApp> apps_;
+};
+
+// Fn + Tab: si chiude l'app aperta (come «Chiudi l'app») e si apre quella usata prima, con la Home sotto.
+void switch_to_last_app() {
+    HomeApp target = HomeApp::Info;
+    if (pclink::session_active() || !g_recent.target(target) || !polpo::profile_shows(profile(), target)) {
+        sound::error();  // collegato al PC, nessuna app usata prima, o l'app non è nel profilo
+        return;
+    }
+    nav.pop_to_root();
+    open<MainMenuScreen>(target);
+    launch(target);
+}
+
 }  // namespace
 
 void open_desktop() { open<DesktopScreen>(); }
 
-void open_main_menu() {
-    std::vector<MenuItem> items = {
-        {"Infrarossi", "IR", [] { open_ir_app(); }},
-        {"Radio 433 MHz", "RF", [] { open_rf_app(); }},
-        {"NFC", "13,56", [] { open_nfc_app(); }},
-        {"BadUSB", "USB", [] { open_badusb_app(); }},
-        {"Bluetooth", "BLE", [] { open_ble_app(); }},
-        {"Wi-Fi", "2,4 GHz", [] { open_wifi_app(); }},
-        {"GPIO e I2C", "Grove", [] { open_gpio_app(); }},
-        {"Script", "mini-app", [] { open_script_app(); }},
-        {"File", "SD", [] { open_files_app(); }},
-        {"Diagnostica", "", [] { open_diag_app(); }},
-        {"Impostazioni", "", [] { open_settings_app(); }},
-        {"Info", "", [] { open_about_app(); }},
-    };
-    open<MenuScreen>("Menu", items);
+void open_main_menu() { open<MainMenuScreen>(HomeApp::Infrarossi); }
+
+bool on_global_key(const InputEvent& ev) {
+    if (!ev.fn || ev.repeat) return false;
+    if (ev.key == Key::Tab) {
+        switch_to_last_app();
+        return true;
+    }
+    if (ev.key == Key::Back && ev.ch == '`') {  // il tasto ` (Esc) con Fn; G0 non conta
+        open_power_menu();
+        return true;
+    }
+    return false;
 }

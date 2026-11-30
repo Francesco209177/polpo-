@@ -194,6 +194,9 @@ public:
     }
 
     bool owns_canvas() const override { return true; }
+    // Un programma PolpoScript ha tutta la tastiera: Fn + Tab arriva come "tab" e Fn + ` come "indietro". Il tasto
+    // laterale G0 lo ferma sempre; dopo, le scorciatoie tornano a funzionare.
+    bool global_keys() const override { return false; }
     void draw() override {}
 
     void on_enter() override {

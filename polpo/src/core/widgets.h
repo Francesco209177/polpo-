@@ -66,7 +66,8 @@ private:
 
 class TextInputScreen : public Screen {
 public:
-    enum class Kind { Any, FileName, Url };
+    // Password: qualsiasi carattere ASCII stampabile, mostrato solo come puntini.
+    enum class Kind { Any, FileName, Url, Password };
     TextInputScreen(std::string title, std::string initial, size_t max_len, Kind kind,
                     std::function<void(const std::string&)> done);
     void on_event(const InputEvent& ev) override;

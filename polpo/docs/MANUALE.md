@@ -77,6 +77,8 @@ Ti servono:
 | **Invio** | apri, conferma, invia |
 | `` ` `` (ESC) o **del** | indietro |
 | **G0** (tasto laterale) | indietro, anche nei campi di testo |
+| **Fn + Tab** | torna all'ultima app usata prima di quella aperta (come «alt-tab»), dalla 0.8.0 |
+| **Fn** + `` ` `` | menu di accensione: spegni lo schermo, sospendi, spegni, chiudi l'app, riavvia (dalla 0.8.0) |
 
 ---
 
@@ -174,6 +176,22 @@ Nota: il computer vede sempre una "tastiera" quando colleghi il Polpo. Su macOS 
   - `c` apre il grafico dei canali, con il canale consigliato per il **tuo** router;
   - `s` salva un CSV.
 
+  Se il Polpo è collegato a una rete (app **Rete**), la scansione funziona lo stesso e non la stacca.
+
+#### Cercatore di segnale — dalla versione 0.8.0
+
+Per trovare dove sta un router (il tuo, quello nascosto nell'armadio, il ripetitore che non trovi più): scegli la rete
+dall'elenco e cammina. Il Polpo ripete di continuo una scansione **solo di quel canale e solo di quel router** e mostra
+il segnale in grande (dBm e barra); i **bip si fanno più fitti e più acuti** man mano che ti avvicini, come un
+contatore Geiger. *Più forte: ti stai avvicinando* / *più debole: ti stai allontanando* confrontano il segnale con la
+media degli ultimi secondi.
+
+- Suona **anche con i suoni spenti** nelle Impostazioni: è lo scopo dello strumento. Il tasto `m` lo zittisce.
+- Solo ascolto: sono le normali scansioni Wi-Fi, nessun pacchetto inviato al router.
+- Il segnale rimbalza su muri e persone: muoviti piano e gira su te stesso; il punto con il segnale più forte è di
+  solito a pochi passi dal router.
+- Non si usa insieme alla Sentinella (la radio è una sola).
+
 #### Sentinella — dalla versione 0.7.0
 
 Un sensore **solo in ascolto** che ti avvisa se intorno a te c'è un attacco Wi-Fi. Si accende aprendo
@@ -215,6 +233,48 @@ Un sensore **solo in ascolto** che ti avvisa se intorno a te c'è un attacco Wi-
   stesso nome di quella di casa, oppure camminare in centro con molte reti nuove intorno (pioggia di reti finte).
 - Mentre la Sentinella ascolta, la *Scansione reti* non si può usare (la radio è occupata); da Polpo Studio la
   Sentinella si accende con i comandi `wids.*` di Polpo Link.
+- Mentre il Polpo è **collegato a una rete** (app *Rete*) la Sentinella non si accende, e viceversa: la radio Wi-Fi
+  è una sola. Lo schermo dice come scollegarsi.
+
+### Rete — dalla versione 0.8.0
+
+Il Polpo si collega **come un telefono** alle reti Wi-Fi che salvi tu, e collegato offre qualche strumento per
+capire com'è fatta e come va **la tua rete**.
+
+- **Reti salvate** (fino a 8). *Aggiungi da una scansione* (scegli la rete dall'elenco) oppure *Aggiungi scrivendo il
+  nome* (anche per le reti nascoste). Poi la password: sullo schermo si vedono **solo pallini** (lasciala vuota per
+  una rete aperta; il tasto `` ` `` chiude la schermata, quindi una password con `` ` `` si salva solo da Polpo
+  Studio). Infine **«Rete tua?»**: rispondi *Sì* solo per la rete di casa tua o per una rete che gestisci. Da una
+  rete salvata puoi collegarti, cambiare la password, cambiare la risposta a «Rete tua?» o dimenticarla.
+- **La password è salvata nella memoria interna del Polpo, NON cifrata.** Non si vede mai sullo schermo, non finisce
+  nei registri, non esce mai dal Polpo (nemmeno verso Polpo Studio, che vede solo i nomi). Chi ha in mano il Polpo e
+  sa leggerne la memoria con un computer, però, può leggerla: tienine conto e dimentica le reti che non usi più.
+- **Collega / Scollega.** In pochi secondi il Polpo dice se ce l'ha fatta oppure perché no: *password sbagliata*,
+  *rete assente*, *sicurezza della rete non adatta* (le reti WEP e WPA vecchie non sono accettate), *tempo scaduto*.
+  Il collegamento resta anche uscendo dall'app (come su un telefono) finché scegli *Scollega*, finché la rete cade
+  o finché finisce una sessione con Polpo Studio.
+- **Informazioni.** Nome della rete (e se è tua), router (BSSID), canale e segnale, indirizzo del Polpo e maschera,
+  gateway, DNS, MAC del Polpo.
+- **Dispositivi** — solo sulla tua rete. Il Polpo manda una richiesta **ARP** a ogni indirizzo del suo /24 (al massimo
+  254 indirizzi, a gruppi di 8), poi chiede i nomi con **mDNS** (stampanti, Chromecast, AirPlay, condivisioni di file,
+  HomeKit, Spotify, pagine web) e con **SSDP** (dell'SSDP legge solo l'intestazione SERVER: nessuna pagina viene
+  scaricata). Dura circa 8 secondi. Elenco con nome, indirizzo, MAC e servizi; il router è segnato come «router».
+- **Porte comuni** di un dispositivo — solo sulla tua rete, **un dispositivo alla volta**. Il Polpo prova a
+  collegarsi a un elenco fisso di **20 porte TCP** (21 FTP, 22 SSH, 23 Telnet, 25 SMTP, 53 DNS, 80 e 8080 web,
+  110 POP3, 139 e 445 condivisioni Windows, 143 IMAP, 443 e 8443 web sicuro, 515/631/9100 stampanti, 548 condivisioni
+  Apple, 554 telecamere, 1883 domotica MQTT, 3389 desktop remoto), **una alla volta, 300 ms ciascuna** (circa 6
+  secondi in tutto). Guarda solo se la porta accetta il collegamento: **nessun dato inviato**, nessuna prova di
+  password, nessuna ricerca di vulnerabilità. Serve a capire che cosa espone un tuo dispositivo (una stampante con
+  Telnet aperto, una telecamera con la pagina web).
+- **Ping** con grafico: 10 richieste, una al secondo, verso un indirizzo o un nome (proposto: il router). Una colonna
+  per risposta, alta quanto il tempo; una **x rossa** per ogni risposta persa; minimo, media e massimo.
+- **DNS**: gli indirizzi di un nome (es. `www.esempio.it`), con i server DNS della rete.
+- **Le regole, sempre.** Dispositivi e porte funzionano **solo** se la rete collegata è salvata come **tua**, solo se
+  l'indirizzo del Polpo è **privato** (10.x, 172.16–31.x, 192.168.x) e solo nei 254 indirizzi del /24 del Polpo, anche
+  se la rete è più grande. Mai l'indirizzo di rete, quello di broadcast o il Polpo stesso. Altrimenti lo schermo
+  spiega perché no. Ping e DNS invece funzionano su qualsiasi rete: servono a capire se la connessione va.
+- **Polpo Studio** fa le stesse cose con i comandi `net.*` di Polpo Link (vedi `studio/docs/PROTOCOLLO_POLPO_LINK.md`):
+  salvare una rete dal PC chiede **conferma sullo schermo del Polpo** («Salvare la rete …?», con «tua» o «non tua»).
 
 ### GPIO e I2C
 
@@ -235,8 +295,11 @@ giochi, dadi, cronometri. Il manuale del linguaggio è in [POLPOSCRIPT.md](POLPO
 - Il tasto laterale **G0** ferma sempre il programma. A programma finito, un tasto qualsiasi torna all'elenco.
 - Se il programma contiene un errore, lo schermo dice quale e a che riga.
 - Un programma può disegnare, leggere i tasti, suonare e salvare piccoli file in `/polpo/script/dati`.
-  **Non può** trasmettere via radio, infrarossi o NFC, né scrivere come una tastiera USB, né usare Bluetooth e
-  Wi-Fi: il linguaggio non ha funzioni per farlo.
+  **Non può** trasmettere via radio, infrarossi o NFC, né scrivere come una tastiera USB, né usare Bluetooth,
+  Wi-Fi e la rete, né spegnere il Polpo: il linguaggio non ha funzioni per farlo (e la CI controlla che il codice che
+  esegue gli script non includa nemmeno quei moduli).
+- Mentre gira un programma la tastiera è tutta sua: **Fn + Tab** arriva al programma come `tab` e **Fn** + `` ` `` come
+  `indietro`. G0 ferma il programma; dopo, le scorciatoie tornano a funzionare.
 
 ### File, Diagnostica, Impostazioni, Info
 
@@ -248,7 +311,31 @@ giochi, dadi, cronometri. Il manuale del linguaggio è in [POLPOSCRIPT.md](POLPO
   - test del LED infrarosso (il LED si vede viola con la fotocamera del telefono);
   - contatore di segnali del ricevitore 433;
   - riepilogo.
-- **Impostazioni.** Luminosità, suoni, layout BadUSB, ripetizioni IR e 433, Polpo via Bluetooth, ricrea cartelle SD.
+- **Impostazioni.** Luminosità, suoni, layout BadUSB, ripetizioni IR e 433, Polpo via Bluetooth, profilo della Home,
+  ricrea cartelle SD.
+
+### Profili, ultima app e menu di accensione — dalla versione 0.8.0
+
+- **Profilo della Home** (*Impostazioni › Profilo della Home*, o `ui.profile` da Polpo Studio): quali app si vedono
+  nel menu. **Tutto** (tutte), **Radio** (Infrarossi, Radio 433 MHz, NFC, GPIO e I2C, Script), **Rete** (BadUSB,
+  Bluetooth, Wi-Fi, Rete), **Casa** (Infrarossi, Radio 433 MHz, Rete, Script). File, Diagnostica, Impostazioni e Info
+  ci sono sempre. Il titolo del menu dice il profilo («Menu · Radio»). Resta dopo lo spegnimento.
+- **Fn + Tab** chiude l'app aperta e riapre quella usata prima, con la Home sotto (premuto di nuovo, torna alla prima:
+  come «alt-tab»). Dalla Home riapre l'ultima app usata. Non fa niente se non c'è un'app usata prima, se l'app non è
+  nel profilo o mentre il Polpo è collegato a Polpo Studio (suona l'errore).
+- **Fn** + `` ` `` apre il **menu di accensione** (premuto di nuovo lo chiude):
+  - *Spegni lo schermo*: si spegne solo la luce dello schermo, tutto il resto continua (Polpo Link, Sentinella,
+    collegamento Wi-Fi). Un tasto qualsiasi la riaccende (e non fa altro); una conferma di Polpo Studio la
+    riaccende da sola.
+  - *Sospendi*: chiude l'app aperta (e il collegamento con il PC o con la rete Wi-Fi) e mette il Polpo in pausa,
+    con lo schermo spento. Si riprende **solo con il tasto laterale G0**, dalla scrivania.
+  - *Spegni*: sonno profondo, consuma pochissimo. **G0** riaccende il Polpo, che riparte da capo. Per spegnere del
+    tutto c'è l'interruttore laterale.
+  - *Chiudi l'app*: chiude tutto e torna alla scrivania.
+  - *Riavvia*.
+- Le scorciatoie valgono quasi ovunque, anche mentre scrivi un testo (il testo resta com'era). Non valgono nel *Test
+  tastiera* della Diagnostica e nella prova della tastiera di *Prova sul vero* (lì ogni tasto si prova), dentro i
+  programmi PolpoScript e sulle conferme chieste da Polpo Studio (si risponde *Sì* o *No*; `` ` `` vale *No*).
 
 ### Polpo via Bluetooth — dalla versione 0.6.0
 
@@ -310,6 +397,12 @@ Possibili problemi conosciuti:
 - La **Sentinella Wi-Fi** è provata nel simulatore con trame inventate: quante trame la radio dell'ESP32-S3 riesce
   davvero a sentire (anche con Polpo via Bluetooth acceso, che si divide la radio con il Wi-Fi), il salto di canale
   ogni 250 ms e i falsi allarmi in posti molto affollati vanno verificati su un Cardputer.
+- **Rete** e **Cercatore di segnale** sono provati nel simulatore con una rete inventata: su un Cardputer vanno
+  verificati i motivi dei collegamenti non riusciti, quanti dispositivi rispondono davvero all'ARP (alcuni telefoni
+  in risparmio energetico no) e in quanto tempo, i nomi da mDNS e SSDP nelle reti vere, la precisione del ping e la
+  rapidità del Cercatore.
+- **Sospendi** e **Spegni** sono provati solo nel simulatore: il consumo vero in sonno, il risveglio con G0 su
+  entrambi i Cardputer (v1.1 e Adv) e la ripresa di schermo, tastiera e USB vanno verificati sul dispositivo.
 
 Se trovi un problema, annota il **Riepilogo** della diagnostica e cosa stavi facendo.
 

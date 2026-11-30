@@ -14,7 +14,9 @@ PlatformIO non compila questa cartella: il firmware per il Cardputer non ne è t
 | Motore grafico e caratteri | **veri**: LovyanGFX dentro la libreria M5GFX, la stessa versione del dispositivo; i pixel finiscono in una tela in memoria |
 | Moduli infrarossi, radio 433 MHz, NFC, tastiera USB, porta Grove (`src/hal`) | **codice vero**, compresa la libreria rc-switch; simulato è ciò che sta sotto: piedini, periferica RMT, bus I2C, porta USB, chip del lettore NFC |
 | Bluetooth (`src/hal/ble.cpp`) | **simulato per intero** (`sim/hal/ble.cpp`): la pila Bluetooth vera non esiste qui. Per Polpo Link via Bluetooth c'è un telefono finto; le regole su abbinamento, sessione e notifiche sono quelle vere (`src/link/porta.cpp`, `polpo/link/canali.h`), mentre cifratura e protezione degli attributi della pila vera **non** sono provate |
-| Wi-Fi | **simulato**: la scansione restituisce reti inventate. Per la Sentinella il driver vero (`src/hal/wifi_sniffer.cpp`) gira così com'è sopra una finta radio (`platform/esp_wifi.h`): modalità promiscua, canale e filtro funzionano come in ESP-IDF, le trame arrivano dal mondo (comando `aria`) |
+| Wi-Fi | **simulato**: la scansione restituisce reti inventate (anche di un solo canale e di un solo router, per il Cercatore di segnale). Per la Sentinella il driver vero (`src/hal/wifi_sniffer.cpp`) gira così com'è sopra una finta radio (`platform/esp_wifi.h`): modalità promiscua, canale e filtro funzionano come in ESP-IDF, le trame arrivano dal mondo (comando `aria`) |
+| Rete (Wi-Fi in stazione, lwIP: `src/hal/net.cpp`) | **simulata per intero** (`sim/hal/net.cpp`) sopra una rete locale inventata (comando `lan`). Regole, ritmo delle porte, lettura delle risposte mDNS e SSDP, reti salvate e app sono il codice vero (`polpo/rete`, `apps/rete_runner.cpp`, `apps/rete_app.cpp`); i socket, l'ARP, il ping e il DNS veri **non** sono provati |
+| Sonno e riavvio (`src/hal/power.cpp`) | **simulati** (`sim/hal/power.cpp`): niente si spegne, il simulatore racconta `polpo.sonno` / `polpo.risveglio` / `polpo.riavvio`; il G0 simulato sveglia. Il sonno profondo qui finisce come un risveglio, senza ripartire da capo |
 | Tempo | **virtuale**: avanza quando il firmware aspetta. I tempi reali dei driver non sono provati |
 | Memoria | quella del PC: i limiti di RAM dell'ESP32 **non** sono simulati |
 | Mondo esterno (`mondo.cpp`, `hal/ble.cpp`) | **inventato**: telecomando, presa a 433 MHz, tag NFC, PC, reti e dispositivi vicini, un telefono che usa Polpo Link via Bluetooth. Nessuna onda viene emessa o ricevuta |
@@ -47,7 +49,7 @@ allo stesso modo sul modulo WebAssembly):
 
 | Riga | Cosa fa |
 |---|---|
-| `attendi <ms>`, `tasto <nome>`, `tieni <nome> <ms>`, `scrivi <testo>` | tempo e tastiera |
+| `attendi <ms>`, `tasto <nome>`, `tieni <nome> <ms>`, `scrivi <testo>` | tempo e tastiera; `tasto fn+<nome>` tiene premuto anche Fn (es. `tasto fn+tab`, `tasto fn+indietro`) |
 | `mondo <json>`, `script <json>` | comandi al mondo simulato e ai programmi PolpoScript |
 | `seriale <riga>` | una riga di Polpo Link sul cavo USB; stampa le risposte (`< …`) |
 | `ble-collega` / `ble-collega abbinato` | il telefono finto si collega via Bluetooth (con `abbinato` crede di avere già un legame) |
@@ -82,6 +84,50 @@ dBm (-50). `sicurezza`: `aperta`, `wep`, `wpa`, `wpa2` (predefinita), `wpa/wpa2`
 L'indirizzo del telefono finto (`66:55:44:33:22:11`) compare nelle trame ma non deve mai uscire dal firmware: in
 `tests/15_sentinella.atteso` non c'è.
 
+## La rete locale inventata (Rete, dalla 0.8.0)
+
+Il Polpo si collega a **una** rete Wi-Fi del mondo simulato, con i suoi dispositivi e un pezzo di Internet finto.
+All'accensione c'è la rete di casa di sempre: `Casa-Bianchi` (password `tartaruga42`, la stessa rete della
+scansione), il Polpo a `192.168.1.23/24`, e cinque dispositivi: il router `192.168.1.1` (risponde all'SSDP come
+FRITZ!Box, porte 53, 80, 443), la stampante `192.168.1.40` («Stampante ufficio», mDNS `_ipp._tcp` e `_printer._tcp`,
+porte 80, 443, 515, 631, 9100), un Chromecast `192.168.1.51` («TV Soggiorno» nel TXT `fn=`, porta 8443), un NAS
+`192.168.1.60` (condivisioni e pagina web, porte 22, 80, 139, 443, 445, 548) e un telefono `192.168.1.77` che
+risponde solo all'ARP e al ping. Il DNS conosce `www.esempio.it` e `posta.esempio.it`.
+
+Il comando `{"cmd":"lan", …}` cambia solo i campi che ci sono:
+
+| Campo | Cosa fa |
+|---|---|
+| `ssid`, `password`, `bssid`, `canale`, `rssi` | la rete (un `ssid` nuovo la «accende»: chi era collegato alla vecchia la perde) |
+| `ip`, `maschera`, `gateway`, `dns: [...]` | gli indirizzi che il Polpo riceve collegandosi (anche pubblici, per provare i rifiuti) |
+| `host: [{ip, mac, nome, fn, servizi: ["_ipp._tcp"], server, st, porte: [80], ping_ms, perdi: [3], arp}]` | i dispositivi (sostituiscono quelli di prima): `nome` e `servizi` per mDNS, `server` e `st` per l'SSDP, le porte TCP aperte, il tempo di ping e i ping a cui non rispondono (1, 2, …); `arp: false` = non risponde all'ARP |
+| `nomi: {"www.esempio.it": "93.184.216.34"}` | il DNS (sostituisce quello di prima) |
+| `internet: {ping_ms, perdi: [4]}` | il ping verso gli indirizzi fuori dalla rete |
+| `caduta: true` / `spegni: true` | il router smette di rispondere (il collegamento cade) / la rete sparisce |
+
+Le risposte mDNS e SSDP sono costruite byte per byte come quelle vere e lette dalle funzioni vere del firmware. I tempi
+seguono quelli del Cardputer nell'orologio virtuale: collegamento 1,2 s (2,5 s per una password sbagliata, 3 s se la
+rete non c'è), scoperta circa 8 s (ARP a gruppi di 8 ogni 150 ms, poi 1,5 s di mDNS e 1,5 s di SSDP), una porta ogni
+300 ms, un ping al secondo. Eventi per chi ospita (la password non c'è mai):
+
+- `{"tipo":"rete.collegamento","ssid":…,"esito":"collegato"|<motivo>}`;
+- `{"tipo":"rete.scoperta","arp":253,"primo":…,"ultimo":…,"mdns":11,"ssdp":1}`: quanti indirizzi riceverebbero la
+  richiesta ARP (mai più del /24 del Polpo) e quante domande mDNS;
+- `{"tipo":"rete.porta","ip":…,"porta":…,"ms":…}` per ogni collegamento a una porta (si vede il passo di 300 ms);
+- `{"tipo":"rete.ping","ip":…,"richieste":…}` e `{"tipo":"rete.dns","nome":…}`.
+
+Le reti salvate stanno nelle impostazioni (spazio `polpo_reti`, chiavi di testo): lo stato salvato con
+`sim_stato_esporta` le contiene, **password comprese**, come la memoria del Cardputer vero. Il formato resta
+`POLPOSIM1`: le chiavi di testo sono una parte in più in fondo, e gli stati salvati prima si leggono ancora.
+
+## Sonno e risveglio (menu di accensione, dalla 0.8.0)
+
+Con **Fn + `** il firmware apre il menu di accensione. Nel simulatore *Spegni lo schermo* porta la luminosità a 0
+(evento `luminosita`), *Sospendi* e *Spegni* raccontano `{"tipo":"polpo.sonno","modo":"leggero"|"profondo"}` e
+lasciano lo schermo nero finché non arriva il G0 simulato (`sim_g0`, `tasto g0` nei copioni), che dà
+`{"tipo":"polpo.risveglio"}`; gli altri tasti non lo svegliano. *Riavvia* dà `{"tipo":"polpo.riavvio"}` e torna alla
+scrivania senza ripartire da capo.
+
 ## Per il browser
 
 ```bash
@@ -105,6 +151,8 @@ Le prove per PC e quelle sul modulo usano lo stesso risultato atteso: schermate 
 - `lgfx/lgfx_tutto.cpp`: include i sorgenti del motore grafico così come sono.
 - `mondo.cpp`: gli oggetti inventati e i comandi JSON per muoverli; decodifica e racconta ciò che il firmware trasmette.
 - `hal/ble.cpp`: il Bluetooth simulato, con il telefono finto di Polpo Link (`hal/ble_finto.h`).
+- `hal/net.cpp`: il Wi-Fi in stazione e gli strumenti di rete sopra la rete locale inventata; `hal/power.cpp`: sonno e
+  riavvio come eventi.
 - `host/sim.h`: le ventitré funzioni con cui pagina web, prove e Polpo Studio comandano il simulatore (dalla 0.6.0
   anche le sei `sim_ble_*` del telefono finto di Polpo Link via Bluetooth).
 - `host/polpo_host.cpp`: esegue un copione sul PC.

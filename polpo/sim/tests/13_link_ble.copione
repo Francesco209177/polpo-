@@ -6,8 +6,10 @@ attendi 500
 ble-collega
 ble-stato
 # Impostazioni › Polpo via Bluetooth: acceso
+# Impostazioni è la penultima voce della Home: due su dal principio (più l'attesa dei tasti di prima: stessi tempi)
 tasto ok
-ripeti 10 tasto giu
+ripeti 2 tasto su
+attendi 960
 tasto ok
 ripeti 5 tasto giu
 tasto ok
@@ -22,7 +24,7 @@ eventi
 ble {"id":1,"cmd":"ping"}
 # il telecomando Bluetooth non si può usare mentre il Link via Bluetooth è acceso
 tasto indietro
-ripeti 6 tasto su
+ripeti 6 tasto giu
 tasto ok
 tasto giu
 tasto ok
@@ -30,7 +32,7 @@ attendi 200
 schermo telecomando-rifiutato
 tasto ok
 tasto indietro
-ripeti 6 tasto giu
+ripeti 6 tasto su
 tasto ok
 ripeti 6 tasto giu
 # Abbina un dispositivo: la finestra si apre per 60 s
@@ -98,7 +100,8 @@ ble {"id":14,"cmd":"ping"}
 ble {"id":15,"cmd":"info"}
 # Dimentica gli abbinati: cancella i legami e scollega chi c'è
 tasto ok
-ripeti 10 tasto giu
+ripeti 2 tasto su
+attendi 960
 tasto ok
 ripeti 7 tasto giu
 tasto ok
@@ -133,7 +136,8 @@ attendi 500
 eventi
 # spento di nuovo: niente annunci, nessun collegamento
 tasto ok
-ripeti 10 tasto giu
+ripeti 2 tasto su
+attendi 960
 tasto ok
 ripeti 5 tasto giu
 tasto ok

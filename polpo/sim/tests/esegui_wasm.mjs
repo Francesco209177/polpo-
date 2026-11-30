@@ -16,14 +16,23 @@ const hex8 = (n) => n.toString(16).padStart(8, "0");
 
 function premi(posto, ms) {
   polpo.avanza(polpo.occupato());
+  if (posto.fn) polpo.tasto(2, 0, true);
   if (posto.maiuscolo) polpo.tasto(2, 1, true);
   polpo.tasto(posto.fila, posto.colonna, true);
   polpo.avanza(ms);
   polpo.tasto(posto.fila, posto.colonna, false);
   if (posto.maiuscolo) polpo.tasto(2, 1, false);
+  if (posto.fn) polpo.tasto(2, 0, false);
   polpo.avanza(polpo.occupato() + 60);
 }
-const postoPerNome = (nome) => (["fn", "maiusc", "ctrl", "opt", "alt"].includes(nome) ? null : postoDelTasto(nome));
+// «fn+tab», «fn+indietro»: lo stesso tasto con Fn tenuto premuto (come in polpo_host)
+function postoPerNome(nome) {
+  if (nome.length > 3 && nome.startsWith("fn+")) {
+    const p = postoPerNome(nome.slice(3));
+    return p && !p.maiuscolo ? { ...p, fn: true } : null;
+  }
+  return ["fn", "maiusc", "ctrl", "opt", "alt"].includes(nome) ? null : postoDelTasto(nome);
+}
 
 const righe = fs.readFileSync(fileCopione, "utf8").split("\n");
 if (righe.at(-1) === "") righe.pop();

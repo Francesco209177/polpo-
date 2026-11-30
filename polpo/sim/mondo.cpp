@@ -12,6 +12,7 @@
 
 #include "nucleo.h"
 #include "polpo/ir/ir_codec.h"
+#include "polpo/rete/indirizzi.h"
 #include "polpo/ir/ir_signal.h"
 #include "polpo/nfc/ndef.h"
 
@@ -355,6 +356,126 @@ std::string reti(const JsonDocument& doc) {
     return "{\"ok\":true,\"reti\":" + std::to_string(g_mondo.reti.size()) + "}";
 }
 
+// ---------------- la rete locale inventata (Rete: collegamento, dispositivi, porte, ping, DNS) ----------------
+
+bool indirizzo_valido(const std::string& s) {
+    uint32_t v = 0;
+    return polpo::rete::parse_ipv4(s, v);
+}
+
+std::string rete_locale(const JsonDocument& doc) {
+    Lan& l = g_mondo.lan;
+    Lan nuova = l;
+    if (doc["spegni"] | false) {
+        nuova.presente = false;
+        nuova.caduta = false;
+    }
+    if (doc["ssid"].is<const char*>()) {
+        nuova.ssid = doc["ssid"].as<const char*>();
+        nuova.presente = !nuova.ssid.empty();
+        nuova.caduta = false;
+    }
+    if (doc["password"].is<const char*>()) nuova.password = doc["password"].as<const char*>();
+    if (doc["bssid"].is<const char*>()) nuova.bssid = doc["bssid"].as<const char*>();
+    nuova.canale = doc["canale"] | nuova.canale;
+    nuova.rssi = std::max(-100, std::min(-10, doc["rssi"] | nuova.rssi));
+    if (doc["ip"].is<const char*>()) nuova.ip = doc["ip"].as<const char*>();
+    if (doc["maschera"].is<const char*>()) nuova.maschera = doc["maschera"].as<const char*>();
+    if (doc["gateway"].is<const char*>()) nuova.gateway = doc["gateway"].as<const char*>();
+    if (doc["caduta"].is<bool>()) nuova.caduta = doc["caduta"].as<bool>();
+    if (doc["dns"].is<JsonArrayConst>()) {
+        nuova.dns.clear();
+        for (JsonVariantConst v : doc["dns"].as<JsonArrayConst>()) nuova.dns.push_back(v | "");
+    }
+    if (doc["nomi"].is<JsonObjectConst>()) {
+        nuova.nomi.clear();
+        for (JsonPairConst p : doc["nomi"].as<JsonObjectConst>()) {
+            const std::string ind = p.value() | "";
+            if (!indirizzo_valido(ind)) return "{\"ok\":false,\"errore\":\"nomi: ogni nome vuole un indirizzo IPv4\"}";
+            nuova.nomi.push_back({p.key().c_str(), ind});
+        }
+    }
+    if (doc["internet"].is<JsonObjectConst>()) {
+        nuova.internet_ms = doc["internet"]["ping_ms"] | nuova.internet_ms;
+        nuova.internet_perdi.clear();
+        for (JsonVariantConst v : doc["internet"]["perdi"].as<JsonArrayConst>()) nuova.internet_perdi.push_back(v.as<int>());
+    }
+    if (doc["host"].is<JsonArrayConst>()) {
+        nuova.host.clear();
+        for (JsonVariantConst v : doc["host"].as<JsonArrayConst>()) {
+            HostLan h;
+            Mac m;
+            h.ip = v["ip"] | "";
+            h.mac = v["mac"] | "";
+            if (!indirizzo_valido(h.ip) || !leggi_mac(h.mac, m)) return "{\"ok\":false,\"errore\":\"ogni dispositivo vuole ip e mac (AA:BB:CC:DD:EE:FF)\"}";
+            h.nome = v["nome"] | "";
+            h.fn = v["fn"] | "";
+            for (JsonVariantConst x : v["servizi"].as<JsonArrayConst>()) h.servizi.push_back(x | "");
+            h.server = v["server"] | "";
+            h.st = v["st"] | "";
+            for (JsonVariantConst x : v["porte"].as<JsonArrayConst>()) h.porte.push_back(x.as<int>());
+            h.ping_ms = v["ping_ms"] | 4;
+            for (JsonVariantConst x : v["perdi"].as<JsonArrayConst>()) h.perdi.push_back(x.as<int>());
+            h.arp = v["arp"] | true;
+            nuova.host.push_back(h);
+        }
+    }
+    for (const std::string* ind : {&nuova.ip, &nuova.maschera, &nuova.gateway})
+        if (!indirizzo_valido(*ind)) return "{\"ok\":false,\"errore\":\"ip, maschera e gateway vanno scritti come 192.168.1.23\"}";
+    l = nuova;
+    return "{\"ok\":true,\"lan\":" + json_testo(l.presente ? l.ssid : "") + ",\"ip\":" + json_testo(l.ip) + ",\"dispositivi\":" +
+           std::to_string(l.host.size()) + (l.caduta ? ",\"caduta\":true}" : "}");
+}
+
+// La rete di casa di sempre (è anche tra le reti della scansione): router, stampante, Chromecast, NAS e un telefono.
+Lan lan_di_casa() {
+    Lan l;
+    l.presente = true;
+    l.ssid = "Casa-Bianchi";
+    l.password = "tartaruga42";
+    l.bssid = "A4:91:B1:2C:10:5E";
+    l.canale = 6;
+    l.rssi = -48;
+    HostLan router;
+    router.ip = "192.168.1.1";
+    router.mac = "A4:91:B1:2C:10:5D";
+    router.server = "Linux/4.14 UPnP/1.0 FRITZ!Box 7530";
+    router.st = "urn:schemas-upnp-org:device:InternetGatewayDevice:1";
+    router.porte = {53, 80, 443};
+    router.ping_ms = 2;
+    HostLan stampante;
+    stampante.ip = "192.168.1.40";
+    stampante.mac = "F4:39:09:6D:22:B8";
+    stampante.nome = "Stampante ufficio";
+    stampante.servizi = {"_ipp._tcp", "_printer._tcp"};
+    stampante.porte = {80, 443, 515, 631, 9100};
+    stampante.ping_ms = 6;
+    HostLan tv;
+    tv.ip = "192.168.1.51";
+    tv.mac = "F4:F5:D8:3A:6E:12";
+    tv.nome = "Chromecast-6f1e2d";
+    tv.fn = "TV Soggiorno";
+    tv.servizi = {"_googlecast._tcp"};
+    tv.server = "Linux/3.8.13 UPnP/1.0 Cast/1.0";
+    tv.st = "urn:dial-multiscreen-org:service:dial:1";
+    tv.porte = {8443};
+    tv.ping_ms = 9;
+    HostLan nas;
+    nas.ip = "192.168.1.60";
+    nas.mac = "00:11:32:AB:CD:EF";
+    nas.nome = "NAS di casa";
+    nas.servizi = {"_smb._tcp", "_afpovertcp._tcp", "_http._tcp"};
+    nas.porte = {22, 80, 139, 443, 445, 548};
+    nas.ping_ms = 3;
+    HostLan telefono;  // risponde solo all'ARP e al ping
+    telefono.ip = "192.168.1.77";
+    telefono.mac = "6A:14:9F:20:3B:11";
+    telefono.ping_ms = 35;
+    l.host = {router, stampante, tv, nas, telefono};
+    l.nomi = {{"www.esempio.it", "93.184.216.34"}, {"posta.esempio.it", "93.184.216.40"}};
+    return l;
+}
+
 const char* nome_modulo(Modulo m) {
     switch (m) {
         case Modulo::Rfid2: return "rfid2";
@@ -433,6 +554,7 @@ void mondo_inizia() {
         {"TV Soggiorno", "8C:79:F5:12:66:0A", -71, true, 0x0075, false, 0},
         {"", "42:9B:E0:55:D2:7F", -83, false, 0, false, 0},
     };
+    g_mondo.lan = lan_di_casa();
     g_tx433 = Tx433{};
     osserva_uscite([](int pin, bool livello) {
         if (pin == kPinGroveGiallo) fronte_433(livello);
@@ -499,6 +621,7 @@ std::string comando(const std::string& json) {
     }
     if (cmd == "aria") return aria(doc);
     if (cmd == "reti") return reti(doc);
+    if (cmd == "lan") return rete_locale(doc);
     if (cmd == "radiocomando") return premi_433(doc["valore"] | 0u, doc["bit"] | 24, doc["protocollo"] | 1, doc["impulso"] | 0, doc["ripetizioni"] | 8);
     if (cmd == "telecomando") {
         std::vector<uint32_t> durate;

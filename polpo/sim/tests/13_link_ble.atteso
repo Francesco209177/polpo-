@@ -1,6 +1,6 @@
 ble-collega {"ok":false,"errore":"nessun Polpo nei dintorni: il Link via Bluetooth è spento"}
 ble-stato {"acceso":false,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
-schermo impostazioni-bluetooth-acceso 92a2d06e
+schermo impostazioni-bluetooth-acceso 56a8b81e
 evento {"tipo":"luminosita","valore":170}
 evento {"tipo":"suono","hz":2400,"ms":12}
 evento {"tipo":"suono","hz":2400,"ms":12}
@@ -70,12 +70,12 @@ ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"
 schermo abbina-scaduto d7499a94
 ble-collega {"ok":true,"cifrato":false,"codice_chiesto":false}
 ble-stato {"acceso":true,"nome":"Polpo-7E57","collegato":false,"cifrato":false,"legame":false,"mtu":23,"scritture":0,"notifiche":0,"pezzo_max":0}
-stato 7207 byte
+stato 7222 byte
 --- riavvio
 carica ok
 evento {"tipo":"luminosita","valore":170}
 evento {"tipo":"ble.annuncio","nome":"Polpo-7E57","servizio":"506f6c70-6f4c-696e-6b00-000000000001","nota":"SIMULATO: nessun segnale Bluetooth emesso"}
-schermo impostazioni-bluetooth-spento 1712e40e
+schermo impostazioni-bluetooth-spento b2396a87
 ble-collega {"ok":false,"errore":"nessun Polpo nei dintorni: il Link via Bluetooth è spento"}
 evento {"tipo":"suono","hz":2400,"ms":12}
 evento {"tipo":"suono","hz":2400,"ms":12}

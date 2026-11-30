@@ -1,5 +1,5 @@
-// Polpo — app Bluetooth (scansione, telecomando multimediale) e Wi-Fi (scansione, canali; la Sentinella è in wids_app.cpp).
-// Solo ascolto e funzioni verso i propri dispositivi: nessun invio di pacchetti arbitrari.
+// Polpo — app Bluetooth (scansione, telecomando multimediale) e Wi-Fi (scansione, canali, Cercatore di segnale; la
+// Sentinella è in wids_app.cpp). Solo ascolto e funzioni verso i propri dispositivi: nessun invio di pacchetti arbitrari.
 #include <Arduino.h>
 #include <Network.h>  // incluso esplicitamente: serve alla ricerca delle dipendenze di WiFi
 #include <WiFi.h>
@@ -8,11 +8,15 @@
 #include <cstdio>
 
 #include "apps/apps.h"
+#include "apps/wids_runner.h"
+#include "apps/wifi_scan.h"
 #include "core/settings.h"
 #include "core/sound.h"
 #include "core/storage.h"
 #include "core/widgets.h"
 #include "hal/ble.h"
+#include "hal/net.h"
+#include "polpo/rete/strumenti.h"
 #include "polpo/wifi/channels.h"
 
 namespace {
@@ -242,7 +246,7 @@ public:
     void on_enter() override { start(); }
     void on_exit() override {
         WiFi.scanDelete();
-        WiFi.mode(WIFI_OFF);
+        net::scan_radio_off();  // la radio si spegne solo se il Polpo non è collegato a una rete
     }
     void tick(uint32_t) override {
         if (!scanning_) return;
@@ -290,8 +294,7 @@ protected:
 
 private:
     void start() {
-        WiFi.mode(WIFI_STA);
-        WiFi.disconnect();
+        net::scan_radio_on();  // collegato a una rete: la scansione non la stacca
         nets_.clear();
         set_items({});
         scanning_ = WiFi.scanNetworks(true, true) == WIFI_SCAN_RUNNING;
@@ -336,7 +339,188 @@ private:
     bool scanning_ = false;
 };
 
+// ---------------- Wi-Fi: scegliere una rete ----------------
+
+class NetworkPickerScreen : public MenuScreen {
+public:
+    NetworkPickerScreen(std::string title, bool hidden, std::function<void(const ScannedNetwork&)> pick)
+        : MenuScreen(std::move(title), {}, "OK scegli   r ripeti   ` indietro"), hidden_(hidden), pick_(std::move(pick)) {}
+    void on_enter() override { start(); }
+    void on_exit() override {
+        WiFi.scanDelete();
+        net::scan_radio_off();
+    }
+    void tick(uint32_t) override {
+        if (!scanning_) return;
+        const int16_t n = WiFi.scanComplete();
+        if (n == WIFI_SCAN_RUNNING) return;
+        scanning_ = false;
+        nets_.clear();
+        for (int i = 0; i < n; ++i) {
+            ScannedNetwork x;
+            x.ssid = WiFi.SSID(i).c_str();
+            if (x.ssid.empty() && !hidden_) continue;
+            x.bssid = WiFi.BSSIDstr(i).c_str();
+            x.rssi = WiFi.RSSI(i);
+            x.channel = static_cast<uint8_t>(WiFi.channel(i));
+            x.open = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
+            nets_.push_back(x);
+        }
+        WiFi.scanDelete();
+        std::sort(nets_.begin(), nets_.end(), [](const ScannedNetwork& a, const ScannedNetwork& b) { return a.rssi > b.rssi; });
+        std::vector<MenuItem> items;
+        for (const auto& net : nets_) {
+            char r[16];
+            std::snprintf(r, sizeof r, "c%u %d", net.channel, net.rssi);
+            const ScannedNetwork copy = net;
+            items.push_back({net.ssid.empty() ? "(rete nascosta)" : net.ssid, r, [this, copy] {
+                                 auto cb = pick_;
+                                 nav.pop();
+                                 if (cb) cb(copy);
+                             }});
+        }
+        set_items(items);
+    }
+    uint32_t redraw_interval_ms() const override { return scanning_ ? 500 : 0; }
+
+protected:
+    bool on_extra_key(const InputEvent& ev) override {
+        if (ev.ch == 'r' && !scanning_) {
+            start();
+            return true;
+        }
+        return false;
+    }
+    void draw_empty() override {
+        ui::text_center(ui::kContentY + 40, scanning_ ? "Scansione in corso..." : "Nessuna rete trovata", ui::kDim);
+    }
+
+private:
+    void start() {
+        net::scan_radio_on();
+        set_items({});
+        scanning_ = WiFi.scanNetworks(true, true) == WIFI_SCAN_RUNNING;
+    }
+    bool hidden_;
+    std::function<void(const ScannedNetwork&)> pick_;
+    std::vector<ScannedNetwork> nets_;
+    bool scanning_ = false;
+};
+
+// ---------------- Wi-Fi: Cercatore di segnale ----------------
+// Scansioni continue di un solo canale, solo per il router scelto: barra grande e «bip» sempre più fitti man mano che
+// il segnale cresce (come un contatore Geiger). Suona anche con i suoni dell'interfaccia spenti: è lo scopo dello
+// strumento; il tasto m lo zittisce. Solo ascolto: le scansioni sono quelle normali del Wi-Fi.
+
+constexpr uint8_t kSpeakerVolume = 90;  // quello di sempre (main.cpp)
+
+class FinderScreen : public Screen {
+public:
+    explicit FinderScreen(ScannedNetwork target) : target_(std::move(target)) {
+        unsigned v[6];
+        valid_ = std::sscanf(target_.bssid.c_str(), "%2x:%2x:%2x:%2x:%2x:%2x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) == 6;
+        for (int i = 0; valid_ && i < 6; ++i) bssid_[i] = static_cast<uint8_t>(v[i]);
+        rssi_ = target_.rssi;
+        avg_ = target_.rssi * 4;
+    }
+    void on_enter() override {
+        if (wids_runner::active()) return;  // la Sentinella tiene la radio in ascolto: niente scansioni
+        net::scan_radio_on();
+        seen_ms_ = millis();
+        start();
+    }
+    void on_exit() override {
+        WiFi.scanDelete();
+        net::scan_radio_off();
+        M5Cardputer.Speaker.setVolume(kSpeakerVolume);
+    }
+    uint32_t redraw_interval_ms() const override { return 250; }
+    void tick(uint32_t now) override {
+        if (scanning_) {
+            const int16_t n = WiFi.scanComplete();
+            if (n != WIFI_SCAN_RUNNING) {
+                scanning_ = false;
+                for (int i = 0; i < n; ++i)
+                    if (target_.bssid == WiFi.BSSIDstr(i).c_str()) {
+                        prev_ = rssi_;
+                        rssi_ = WiFi.RSSI(i);
+                        avg_ = avg_ - avg_ / 4 + rssi_;  // media mobile (x4)
+                        seen_ms_ = now;
+                    }
+                WiFi.scanDelete();
+                start();
+            }
+        }
+        if (muted_ || !visible(now)) return;
+        const polpo::rete::Beep b = polpo::rete::finder_beep(rssi_);
+        if (now - last_beep_ >= b.interval_ms) {
+            last_beep_ = now;
+            M5Cardputer.Speaker.setVolume(b.volume);
+            M5Cardputer.Speaker.tone(b.hz, 30);
+        }
+    }
+    void on_event(const InputEvent& ev) override {
+        if (ev.key == Key::Back || ev.key == Key::Backspace) {
+            nav.pop();
+        } else if (ev.ch == 'm') {
+            muted_ = !muted_;
+            if (muted_) M5Cardputer.Speaker.stop();
+        }
+    }
+    void draw() override {
+        ui::header(ui::ellipsize("Cercatore: " + target_.ssid, ui::kW - 40), ui::kAccent2);
+        if (wids_runner::active()) {
+            ui::wrap(6, ui::kContentY + 20, ui::kW - 12,
+                     "La Sentinella Wi-Fi sta ascoltando: spegnila prima di usare il Cercatore.", ui::kWarn, 14, 4);
+            ui::footer("` indietro");
+            return;
+        }
+        const uint32_t now = millis();
+        const bool seen = visible(now);
+        char b[48];
+        if (seen) std::snprintf(b, sizeof b, "%d dBm", rssi_);
+        else std::snprintf(b, sizeof b, "---");
+        ui::big_text_center(ui::kContentY + 6, b, seen ? ui::kFg : ui::kDim);
+        const uint8_t p = seen ? polpo::rete::signal_percent(rssi_) : 0;
+        const uint16_t col = p >= 70 ? ui::kOk : p >= 35 ? ui::kWarn : ui::kErr;
+        ui::progress(8, ui::kContentY + 42, ui::kW - 16, 22, p / 100.0f, col);
+        std::snprintf(b, sizeof b, "%u%%", p);
+        ui::text_right(ui::kW - 8, ui::kContentY + 68, b, ui::kDim);
+        std::string hint;
+        if (!seen) hint = "Rete non vista: cambia direzione";
+        else if (rssi_ * 4 > avg_ + 8) hint = "Più forte: ti stai avvicinando";
+        else if (rssi_ * 4 < avg_ - 8) hint = "Più debole: ti stai allontanando";
+        else hint = "Muoviti e ascolta i bip";
+        ui::text(8, ui::kContentY + 68, hint, seen ? ui::kAccent : ui::kWarn);
+        std::snprintf(b, sizeof b, "Canale %u   %s", target_.channel, target_.bssid.c_str());
+        ui::text(8, ui::kContentY + 86, b, ui::kDim);
+        ui::footer(muted_ ? "m suono   ` esci   (muto)" : "m muto   ` esci");
+    }
+
+private:
+    bool visible(uint32_t now) const { return now - seen_ms_ < 3000; }
+    void start() {
+        // un solo canale e un solo router: una scansione dura poco più di 100 ms
+        scanning_ = valid_ && WiFi.scanNetworks(true, true, false, 120, target_.channel, nullptr, bssid_) == WIFI_SCAN_RUNNING;
+    }
+    ScannedNetwork target_;
+    uint8_t bssid_[6] = {};
+    bool valid_ = false, scanning_ = false, muted_ = false;
+    int rssi_ = -100, prev_ = -100, avg_ = -400;
+    uint32_t seen_ms_ = 0, last_beep_ = 0;
+};
+
 }  // namespace
+
+void open_network_picker(const std::string& title, bool allow_hidden, std::function<void(const ScannedNetwork&)> pick) {
+    open<NetworkPickerScreen>(title, allow_hidden, std::move(pick));
+}
+
+void open_signal_finder() {
+    if (wids_runner::active())
+        return show_message("Cercatore di segnale", "La Sentinella Wi-Fi sta ascoltando: spegnila prima.", ui::kWarn);
+    open_network_picker("Quale rete cerchi?", false, [](const ScannedNetwork& n) { open<FinderScreen>(n); });
+}
 
 void open_ble_app() {
     std::vector<MenuItem> items = {
@@ -363,12 +547,14 @@ void open_wifi_app() {
     std::vector<MenuItem> items = {
         {"Scansione reti", "", [] { open<WifiScanScreen>(); }},
         {"Sentinella", "solo ascolto", [] { open_wids_app(); }},
+        {"Cercatore di segnale", "", [] { open_signal_finder(); }},
         {"Cosa fa", "", [] {
              show_message("Wi-Fi",
                           "Elenca le reti a 2,4 GHz con canale, segnale e sicurezza, e mostra quali canali sono "
                           "più affollati: serve a scegliere il canale migliore per il TUO router.\nLa Sentinella "
-                          "ascolta e avvisa se vede un attacco Wi-Fi intorno a te.\nIl Polpo non si collega a reti "
-                          "altrui e non invia pacchetti di disturbo.");
+                          "ascolta e avvisa se vede un attacco Wi-Fi intorno a te.\nIl Cercatore di segnale suona "
+                          "più in fretta man mano che ti avvicini al router scelto.\nIl Polpo si collega solo alle "
+                          "reti salvate in Rete e non invia pacchetti di disturbo.");
          }},
     };
     open<MenuScreen>("Wi-Fi", items);

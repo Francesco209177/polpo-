@@ -113,7 +113,8 @@ test("pressioni brevissime, anche tutte nello stesso istante, non vanno perse", 
 
 test("app Script: una mini-app in PolpoScript gira nel firmware e G0 la ferma", { skip: salta }, async () => {
   const { pagina, contesto, problemi } = await pronto();
-  await tasti(pagina, "Enter", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+  // Script è la nona voce della Home (profilo «Tutto»)
+  await tasti(pagina, "Enter", ...Array(8).fill("ArrowDown"), "Enter");
   const elenco = (h) => pagina.waitForFunction((x) => window.__sim.polpo.impronta().toString(16).padStart(8, "0") === x, h, { timeout: 8000 });
   await elenco(atteseScript.elenco).catch(async () => assert.fail(`elenco degli script: attesa ${atteseScript.elenco}, ottenuta ${await impronta(pagina)}`));
   await tasti(pagina, "Enter"); // il primo: dado.polpo

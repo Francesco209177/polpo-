@@ -259,6 +259,7 @@ SPIClass SPI;
 // =====================================================================================================
 namespace {
 std::map<std::string, std::map<std::string, uint32_t>> g_nvs;
+std::map<std::string, std::map<std::string, std::string>> g_nvs_testi;  // le chiavi di testo (es. le reti salvate)
 std::map<std::string, std::string> g_file;  // percorso assoluto -> contenuto
 std::set<std::string> g_cartelle;           // percorsi assoluti, senza barra finale ("" = radice)
 bool g_sd_montata = false;
@@ -297,10 +298,37 @@ uint8_t Preferences::getUChar(const char* chiave, uint8_t predefinito) { return 
 bool Preferences::getBool(const char* chiave, bool predefinito) { return getUInt(chiave, predefinito ? 1 : 0) != 0; }
 size_t Preferences::putUInt(const char* chiave, uint32_t v) {
     if (sola_lettura_) return 0;
+    if (g_nvs_testi.count(spazio_)) g_nvs_testi[spazio_].erase(chiave);
     g_nvs[spazio_][chiave] = v;
     return 4;
 }
 size_t Preferences::putUChar(const char* chiave, uint8_t v) { return putUInt(chiave, v) ? 1 : 0; }
+String Preferences::getString(const char* chiave, const String& predefinito) {
+    const auto s = g_nvs_testi.find(spazio_);
+    if (s == g_nvs_testi.end()) return predefinito;
+    const auto v = s->second.find(chiave);
+    return v == s->second.end() ? predefinito : String(v->second);
+}
+size_t Preferences::putString(const char* chiave, const char* v) {
+    if (sola_lettura_ || !v) return 0;
+    const std::string t = v;
+    if (t.size() > 3999) return 0;  // come NVS: al massimo 4000 byte con lo zero finale
+    g_nvs[spazio_].erase(chiave);
+    g_nvs_testi[spazio_][chiave] = t;
+    return t.size();
+}
+bool Preferences::isKey(const char* chiave) {
+    const auto a = g_nvs.find(spazio_);
+    const auto b = g_nvs_testi.find(spazio_);
+    return (a != g_nvs.end() && a->second.count(chiave)) || (b != g_nvs_testi.end() && b->second.count(chiave));
+}
+bool Preferences::remove(const char* chiave) {
+    if (sola_lettura_) return false;
+    bool tolta = false;
+    if (g_nvs.count(spazio_)) tolta = g_nvs[spazio_].erase(chiave) > 0;
+    if (g_nvs_testi.count(spazio_)) tolta = g_nvs_testi[spazio_].erase(chiave) > 0 || tolta;
+    return tolta;
+}
 size_t Preferences::putBool(const char* chiave, bool v) { return putUInt(chiave, v ? 1 : 0) ? 1 : 0; }
 
 namespace fs {
@@ -497,6 +525,18 @@ std::vector<uint8_t> stato_esporta() {
             metti32(o, v.second);
         }
     }
+    // dalla 0.8.0: le chiavi di testo, in coda (gli stati salvati prima finiscono qui e si leggono ancora)
+    if (!g_nvs_testi.empty()) {
+        metti32(o, static_cast<uint32_t>(g_nvs_testi.size()));
+        for (const auto& s : g_nvs_testi) {
+            metti(o, s.first);
+            metti32(o, static_cast<uint32_t>(s.second.size()));
+            for (const auto& v : s.second) {
+                metti(o, v.first);
+                metti(o, v.second);
+            }
+        }
+    }
     return o;
 }
 
@@ -519,10 +559,21 @@ bool stato_importa(const uint8_t* dati, size_t n) {
             nvs[spazio][chiave] = r.u32();
         }
     }
+    std::map<std::string, std::map<std::string, std::string>> testi;
+    if (r.ok && r.i < r.n) {  // la parte facoltativa con le chiavi di testo (stati della 0.8.0 e successivi)
+        for (uint32_t k = r.u32(); r.ok && k > 0; --k) {
+            std::string spazio = r.testo();
+            for (uint32_t j = r.u32(); r.ok && j > 0; --j) {
+                std::string chiave = r.testo();
+                testi[spazio][chiave] = r.testo();
+            }
+        }
+    }
     if (!r.ok || r.i != r.n) return false;  // blocco rovinato: non si tocca nulla
     g_cartelle = std::move(cartelle);
     g_file = std::move(file);
     g_nvs = std::move(nvs);
+    g_nvs_testi = std::move(testi);
     return true;
 }
 }  // namespace sim
@@ -533,6 +584,10 @@ bool stato_importa(const uint8_t* dati, size_t n) {
 namespace {
 bool g_wifi_scansione = false;
 uint64_t g_wifi_fine = 0;
+bool g_wifi_pronta = false;                 // risultati già presi dal mondo
+uint8_t g_wifi_canale = 0;                  // 0 = tutti i canali
+std::string g_wifi_bssid;                   // "" = tutti
+std::vector<sim::ReteWifi> g_wifi_trovate;  // i risultati dell'ultima scansione finita
 wifi_mode_t g_wifi_modo = WIFI_OFF;
 // La radio in modalità promiscua. Come su ESP-IDF: filtro predefinito "tutto tranne MISC", paese "01" (canali 1-11);
 // con WIFI_OFF il Wi-Fi si spegne del tutto e queste impostazioni si perdono.
@@ -633,23 +688,43 @@ bool sim::wifi_consegna(const std::vector<uint8_t>& trama, int rssi, int canale)
     g_radio.ricevi(p, t);
     return true;
 }
-int16_t SimWiFi::scanNetworks(bool, bool) {
+int16_t SimWiFi::scanNetworks(bool, bool, bool, uint32_t ms_per_canale, uint8_t canale, const char*, const uint8_t* bssid) {
+    if (!wifi_acceso()) return WIFI_SCAN_FAILED;
     g_wifi_scansione = true;
-    g_wifi_fine = sim::ora_us() + 1800000;  // una scansione vera dura un paio di secondi
+    g_wifi_pronta = false;
+    g_wifi_trovate.clear();
+    g_wifi_canale = canale;
+    g_wifi_bssid.clear();
+    if (bssid) {
+        char b[18];
+        std::snprintf(b, sizeof b, "%02X:%02X:%02X:%02X:%02X:%02X", bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5]);
+        g_wifi_bssid = b;
+    }
+    // tutti i canali: un paio di secondi, come quella vera; un canale solo: il tempo di quel canale
+    g_wifi_fine = sim::ora_us() + (canale ? std::max<uint32_t>(ms_per_canale, 50) * 1000ull : 1800000ull);
     return WIFI_SCAN_RUNNING;
 }
 int16_t SimWiFi::scanComplete() {
     if (!g_wifi_scansione) return WIFI_SCAN_FAILED;
     if (sim::ora_us() < g_wifi_fine) return WIFI_SCAN_RUNNING;
-    return static_cast<int16_t>(sim::mondo().reti.size());
+    if (!g_wifi_pronta) {
+        g_wifi_pronta = true;
+        for (const auto& r : sim::mondo().reti)
+            if ((!g_wifi_canale || r.canale == g_wifi_canale) && (g_wifi_bssid.empty() || r.bssid == g_wifi_bssid))
+                g_wifi_trovate.push_back(r);
+    }
+    return static_cast<int16_t>(g_wifi_trovate.size());
 }
-void SimWiFi::scanDelete() { g_wifi_scansione = false; }
-String SimWiFi::SSID(uint8_t i) { return i < sim::mondo().reti.size() ? String(sim::mondo().reti[i].ssid) : String(); }
-String SimWiFi::BSSIDstr(uint8_t i) { return i < sim::mondo().reti.size() ? String(sim::mondo().reti[i].bssid) : String(); }
-int32_t SimWiFi::RSSI(uint8_t i) { return i < sim::mondo().reti.size() ? sim::mondo().reti[i].rssi : 0; }
-int32_t SimWiFi::channel(uint8_t i) { return i < sim::mondo().reti.size() ? sim::mondo().reti[i].canale : 0; }
+void SimWiFi::scanDelete() {
+    g_wifi_scansione = false;
+    g_wifi_trovate.clear();
+}
+String SimWiFi::SSID(uint8_t i) { return i < g_wifi_trovate.size() ? String(g_wifi_trovate[i].ssid) : String(); }
+String SimWiFi::BSSIDstr(uint8_t i) { return i < g_wifi_trovate.size() ? String(g_wifi_trovate[i].bssid) : String(); }
+int32_t SimWiFi::RSSI(uint8_t i) { return i < g_wifi_trovate.size() ? g_wifi_trovate[i].rssi : 0; }
+int32_t SimWiFi::channel(uint8_t i) { return i < g_wifi_trovate.size() ? g_wifi_trovate[i].canale : 0; }
 wifi_auth_mode_t SimWiFi::encryptionType(uint8_t i) {
-    return i < sim::mondo().reti.size() ? static_cast<wifi_auth_mode_t>(sim::mondo().reti[i].auth) : WIFI_AUTH_OPEN;
+    return i < g_wifi_trovate.size() ? static_cast<wifi_auth_mode_t>(g_wifi_trovate[i].auth) : WIFI_AUTH_OPEN;
 }
 
 TwoWire Wire;

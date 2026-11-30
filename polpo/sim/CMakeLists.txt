@@ -39,9 +39,10 @@ add_custom_command(
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/incorpora.py" "${POLPO}/platformio.ini" ${FILE_SD}
   VERBATIM)
 
-# --- il firmware vero: tutto src/ tranne il Bluetooth, più la libreria di logica pura ---
+# --- il firmware vero: tutto src/ tranne Bluetooth, rete (Wi-Fi in stazione, lwIP) e sonno, più la libreria di
+# logica pura. Quei tre stanno in sim/hal, sopra il mondo simulato ---
 file(GLOB_RECURSE FIRMWARE CONFIGURE_DEPENDS "${POLPO}/src/*.cpp")
-list(REMOVE_ITEM FIRMWARE "${POLPO}/src/hal/ble.cpp")
+list(REMOVE_ITEM FIRMWARE "${POLPO}/src/hal/ble.cpp" "${POLPO}/src/hal/net.cpp" "${POLPO}/src/hal/power.cpp")
 file(GLOB_RECURSE NUCLEO_PURO CONFIGURE_DEPENDS "${POLPO}/lib/polpo_core/src/*.cpp")
 
 # --- librerie vere ---
@@ -53,7 +54,7 @@ set(LIBRERIE
 
 # --- la finta piattaforma e il mondo simulato ---
 set(SIMULATORE
-  platform/piattaforma.cpp mondo.cpp hal/ble.cpp host/sim.cpp lgfx/lgfx_tutto.cpp "${INCORPORATI}")
+  platform/piattaforma.cpp mondo.cpp hal/ble.cpp hal/net.cpp hal/power.cpp host/sim.cpp lgfx/lgfx_tutto.cpp "${INCORPORATI}")
 
 add_library(polpo_sim STATIC ${FIRMWARE} ${NUCLEO_PURO} ${LIBRERIE} ${SIMULATORE})
 target_include_directories(polpo_sim PUBLIC

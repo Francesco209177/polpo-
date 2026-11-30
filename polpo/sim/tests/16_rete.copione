@@ -1,0 +1,200 @@
+# Rete: il Polpo si collega come un telefono alle reti SALVATE e, solo sulla rete salvata come tua, cerca i dispositivi
+# (ARP sul /24, nomi da mDNS e SSDP) e le 20 porte comuni di un dispositivo, una ogni 300 ms. Ping e DNS ovunque.
+# La rete è quella inventata del mondo simulato (comando "lan", vedi sim/LEGGIMI.md): «Casa-Bianchi» con router,
+# stampante, Chromecast, NAS e un telefono. Nessun pacchetto vero esce dal computer.
+# Le password non devono comparire da nessuna parte nell'uscita: né sullo schermo, né negli eventi, né in Polpo Link.
+attendi 500
+tasto ok
+ripeti 6 tasto giu
+tasto ok
+attendi 200
+schermo rete-non-collegato
+# --- una rete salvata dalla scansione, con una password sbagliata ---
+ripeti 2 tasto giu
+tasto ok
+schermo reti-salvate-vuoto
+tasto ok
+attendi 2500
+schermo scegli-la-rete
+tasto ok
+scrivi sbagliata1
+schermo password-a-puntini
+tasto ok
+attendi 100
+schermo e-una-rete-tua
+tasto destra
+tasto ok
+attendi 100
+schermo rete-salvata
+tasto ok
+schermo reti-salvate-una
+tasto indietro
+# collegamento: la password è sbagliata
+tasto su
+tasto ok
+tasto ok
+attendi 3000
+schermo password-sbagliata
+eventi
+tasto ok
+# si cambia la password e ci si collega
+tasto giu
+tasto ok
+tasto ok
+ripeti 2 tasto giu
+tasto ok
+scrivi tartaruga42
+tasto ok
+attendi 100
+tasto ok
+ripeti 2 tasto su
+tasto ok
+attendi 1500
+schermo collegato-informazioni
+eventi
+tasto indietro
+tasto indietro
+tasto indietro
+attendi 100
+schermo rete-collegata
+# --- i dispositivi della tua rete ---
+tasto giu
+tasto ok
+attendi 300
+schermo dispositivi-in-cerca
+attendi 8000
+schermo dispositivi
+eventi
+# le porte comuni della stampante: una ogni 300 ms, solo il collegamento
+tasto giu
+tasto ok
+schermo stampante
+ripeti 2 tasto giu
+tasto ok
+attendi 1000
+schermo porte-in-corso
+attendi 6000
+schermo porte-stampante
+eventi
+tasto indietro
+tasto indietro
+tasto indietro
+# --- ping con una risposta persa (la quarta) verso un nome di Internet: prima il DNS ---
+mondo {"cmd":"lan","internet":{"ping_ms":28,"perdi":[4]}}
+tasto giu
+tasto ok
+schermo ping-proposta
+ripeti 11 tasto canc
+scrivi www.esempio.it
+tasto ok
+attendi 4500
+schermo ping-a-meta
+attendi 7000
+schermo ping-grafico
+eventi
+tasto indietro
+# --- DNS: un nome che c'è e uno che non c'è ---
+tasto giu
+tasto ok
+scrivi posta.esempio.it
+tasto ok
+attendi 300
+schermo dns-trovato
+tasto ok
+tasto ok
+scrivi nessuno.esempio.it
+tasto ok
+attendi 300
+schermo dns-non-trovato
+tasto ok
+eventi
+# --- collegati alla rete, la Sentinella Wi-Fi non si accende ---
+tasto indietro
+tasto su
+tasto ok
+tasto giu
+tasto ok
+attendi 300
+schermo sentinella-occupata
+tasto indietro
+tasto indietro
+# --- Polpo Link: le stesse cose dal PC ---
+seriale {"id":1,"cmd":"hello","args":{"client":"prova rete"}}
+attendi 200
+tasto destra
+tasto ok
+attendi 300
+seriale {"id":2,"cmd":"net.saved"}
+seriale {"id":3,"cmd":"net.info"}
+seriale {"id":4,"cmd":"wids.start","args":{"channel":0}}
+# salvare una rete dal PC: conferma sullo schermo (il nome e «non tua», mai la password)
+seriale {"id":5,"cmd":"net.save","args":{"ssid":"Bar-Centrale","password":"caffe-2026","mine":false}}
+attendi 200
+schermo salvare-la-rete
+seriale {"id":6,"cmd":"ping"}
+tasto destra
+tasto ok
+attendi 200
+# rifiutata sul Polpo, e una password troppo corta (rifiutata prima di chiedere)
+seriale {"id":7,"cmd":"net.save","args":{"ssid":"Vicino","password":"vicino-123","mine":true}}
+attendi 200
+schermo salvare-la-rete-tua
+tasto ok
+attendi 200
+seriale {"id":8,"cmd":"net.save","args":{"ssid":"Corta","password":"corta"}}
+seriale {"id":9,"cmd":"net.saved"}
+# dispositivi e porte sulla rete tua
+seriale {"id":10,"cmd":"net.discover"}
+attendi 8000
+seriale {"id":11,"cmd":"net.ports","args":{"ip":"192.168.1.60"}}
+attendi 6500
+seriale {"id":12,"cmd":"net.ports","args":{"ip":"8.8.8.8"}}
+seriale {"id":13,"cmd":"net.ports","args":{"ip":"192.168.1.23"}}
+seriale {"id":14,"cmd":"net.ports","args":{"ip":"192.168.2.40"}}
+conta
+seriale {"id":15,"cmd":"net.ping","args":{"host":"www.esempio.it","count":5}}
+attendi 5500
+seriale {"id":16,"cmd":"net.dns","args":{"name":"www.esempio.it"}}
+attendi 200
+seriale {"id":17,"cmd":"net.ping","args":{"host":"192.168.1.1","count":11}}
+eventi
+# una rete NON tua: collegamento, ping sì, dispositivi e porte no
+mondo {"cmd":"lan","ssid":"Bar-Centrale","password":"caffe-2026","bssid":"02:BA:00:00:00:01"}
+attendi 200
+seriale {"id":18,"cmd":"net.info"}
+seriale {"id":19,"cmd":"net.connect","args":{"ssid":"Bar-Centrale"}}
+attendi 1500
+seriale {"id":20,"cmd":"net.discover"}
+seriale {"id":21,"cmd":"net.ports","args":{"ip":"192.168.1.40"}}
+seriale {"id":22,"cmd":"net.ping","args":{"host":"192.168.1.1","count":2}}
+attendi 2500
+seriale {"id":23,"cmd":"ping"}
+# la rete tua con un indirizzo pubblico: niente dispositivi né porte
+mondo {"cmd":"lan","ssid":"Casa-Bianchi","password":"tartaruga42","bssid":"A4:91:B1:2C:10:5E","ip":"85.10.20.30","gateway":"85.10.20.1"}
+seriale {"id":24,"cmd":"net.connect","args":{"ssid":"Casa-Bianchi"}}
+attendi 1500
+seriale {"id":25,"cmd":"net.discover"}
+seriale {"id":26,"cmd":"net.ports","args":{"ip":"85.10.20.40"}}
+# una rete salvata che non c'è, una non salvata, poi via
+seriale {"id":27,"cmd":"net.connect","args":{"ssid":"Bar-Centrale"}}
+attendi 3500
+seriale {"id":28,"cmd":"net.connect","args":{"ssid":"Sconosciuta"}}
+seriale {"id":29,"cmd":"net.forget","args":{"ssid":"Bar-Centrale"}}
+seriale {"id":30,"cmd":"net.forget","args":{"ssid":"Bar-Centrale"}}
+seriale {"id":31,"cmd":"net.saved"}
+eventi
+seriale {"id":32,"cmd":"bye"}
+attendi 300
+stato {TMP}/rete.bin
+---
+# dopo il riavvio la rete salvata c'è ancora (con la sua password, che non si vede); il collegamento no
+carica {TMP}/rete.bin
+attendi 500
+tasto ok
+ripeti 6 tasto giu
+tasto ok
+attendi 200
+schermo rete-dopo-il-riavvio
+ripeti 2 tasto giu
+tasto ok
+schermo reti-salvate-dopo-il-riavvio

@@ -16,6 +16,7 @@
 #include "hal/rf433.h"
 #include "link/link.h"
 #include "polpo/ir/ir_codec.h"
+#include "polpo/ui_model/profili.h"
 
 #ifndef POLPO_VERSION
 #define POLPO_VERSION "dev"
@@ -105,6 +106,13 @@ private:
                                              });
                              }});
         }
+        // Profilo della Home: quali app si vedono nel menu (File, Diagnostica, Impostazioni e Info sempre).
+        items.push_back({"Profilo della Home", polpo::profile_title(polpo::profile_from_index(s.profile)), [this] {
+                             auto& st = settings::get();
+                             st.profile = static_cast<uint8_t>((st.profile + 1) % polpo::kProfileCount);
+                             settings::save();
+                             rebuild();
+                         }});
         items.push_back({"Ricrea cartelle SD", "", [] {
                              if (!storage::ok() && !storage::retry()) return show_error("microSD non trovata.");
                              storage::ensure_layout();
@@ -221,6 +229,7 @@ private:
 
 class KeyTestScreen : public Screen {
 public:
+    bool global_keys() const override { return false; }  // anche Fn + Tab e Fn + ` si provano qui
     void on_event(const InputEvent& ev) override {
         if (ev.key == Key::Back && ev.ch == 0) {  // solo G0 esce: tutti gli altri tasti si provano
             nav.pop();
