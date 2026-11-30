@@ -92,6 +92,38 @@ Chiudere il collegamento (`bye`, o «scollega» sul Polpo) chiude anche il progr
 `bad_json`, `bad_request`, `line_too_long`, `unknown_cmd`, `not_connected`, `busy`, `bad_args`, `io_error`,
 `no_hardware`, `too_large`, `denied`, `timeout`, `unsupported`, `budget`.
 
+## Polpo Link via Bluetooth (dalla 0.6.0)
+
+Le stesse righe JSON, gli stessi comandi e la stessa sessione passano anche su **Bluetooth Low Energy**. Il cavo USB
+resta com'è; il Bluetooth si aggiunge.
+
+**Spento di serie.** Si accende sul Polpo in *Impostazioni › Polpo via Bluetooth*. Spento, il Polpo non annuncia
+niente e non accetta collegamenti per il Link.
+
+**Servizio GATT** (UUID a 128 bit propri del Polpo):
+
+| Cosa | UUID | Proprietà |
+|---|---|---|
+| Servizio «Polpo Link» | `506f6c70-6f4c-696e-6b00-000000000001` | annunciato quando il Link via Bluetooth è acceso |
+| RX (client → Polpo) | `506f6c70-6f4c-696e-6b00-000000000002` | scrittura con risposta; cifrata e autenticata |
+| TX (Polpo → client) | `506f6c70-6f4c-696e-6b00-000000000003` | notifiche; cifrata e autenticata |
+
+- Nome annunciato: `Polpo-XXXX` (ultime 4 cifre esadecimali dell'indirizzo Bluetooth).
+- **Righe**: i byte delle righe, ciascuna terminata da `\n`, spezzati in pezzi lunghi al massimo MTU − 3 byte; chi
+  riceve li riunisce fino a `\n`. Stessi limiti del cavo (righe verso il Polpo al massimo 2048 byte). Il Polpo chiede
+  MTU 247. Il client scrive un pezzo alla volta e aspetta la risposta prima del successivo.
+- **Abbinamento** (LE Secure Connections, protezione MITM, legame salvato): il Polpo mostra sul suo schermo un
+  **codice di 6 cifre** da inserire sul telefono o sul computer. L'abbinamento è possibile solo nei 60 secondi dopo
+  *Impostazioni › Polpo via Bluetooth › Abbina un dispositivo*; fuori da quella finestra un dispositivo non abbinato
+  viene scollegato. *Dimentica gli abbinati* cancella tutti i legami.
+- **Sessione**: come sul cavo. `hello` chiede conferma sullo schermo («… via Bluetooth. Accetti?»). C'è **una sola
+  sessione** alla volta: `ping` risponde su entrambi i canali, ma un `hello` dall'altro canale mentre una sessione è
+  aperta riceve `busy`. Le risposte tornano sul canale che ha fatto la richiesta; gli eventi vanno su quello della
+  sessione. Se il collegamento Bluetooth cade, la sessione finisce come con `bye` (evento `link.closed` perso).
+- `info` (e quindi la risposta a `hello`) ha in più `"via": "usb"` oppure `"via": "ble"`.
+- Il Bluetooth non ha la regola dei 1200 baud né le linee DTR/RTS.
+- Il telecomando multimediale Bluetooth del Polpo (HID) non si può usare mentre il Link via Bluetooth è acceso.
+
 ## Polpo Bridge
 
 Lo sketch `studio/bridge/polpo_bridge` usa lo stesso formato a 115200 baud, senza sessione né conferme:
