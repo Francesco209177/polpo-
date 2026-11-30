@@ -58,6 +58,17 @@ DTR attivo e RTS basso **prima** dell'apertura (alcune combinazioni riavviano l'
 | `ble.scan` | `ms` (≤10000) | `devices[{name,addr,rssi,mfr_id,connectable}]` (≤40) |
 | `wids.start` | `channel` (0 = salta i canali 1–13 ogni 250 ms, oppure 1–13 fisso), `mine` (facoltativo: `[{ssid, bssids[]}]`, ≤ 8 reti × 4 BSSID) | `channel`; la Sentinella Wi-Fi ascolta (vedi sotto); `busy` se è già accesa |
 | `wids.stop` | — | spegne la Sentinella |
+| `net.saved` | — | `networks[{ssid, mine}]`: le reti salvate sul Polpo (≤ 8). **Le password non escono mai dal Polpo** |
+| `net.save` | `ssid` (≤ 32 byte), `password` (8–63 caratteri, oppure vuota per una rete aperta), `mine` (vero se è una rete tua) | **conferma sul Polpo** («Salvare la rete …?»); la password resta nella memoria del Polpo (NVS, non cifrata) |
+| `net.forget` | `ssid` | dimentica la rete e la sua password |
+| `net.connect` | `ssid` (una rete salvata) | come `net.info`; errore `io_error` con il motivo (password sbagliata, rete assente) |
+| `net.disconnect` | — | — |
+| `net.info` | — | `connected`, `ssid`, `bssid`, `channel`, `rssi`, `ip`, `mask`, `gateway`, `dns[]`, `mac`, `mine` |
+| `net.discover` | — | `devices[{ip, mac, name, services[]}]` (≤ 64): i dispositivi della **tua** rete (vedi sotto) |
+| `net.ports` | `ip` | `open[{port, service}]`: le porte comuni aperte di un dispositivo della **tua** rete (vedi sotto) |
+| `net.ping` | `host` (IP o nome), `count` (1–10) | `ip`, `replies[{seq, ms}]` (`ms` = null se non risponde), `lost`, `min`, `avg`, `max` |
+| `net.dns` | `name` | `addresses[]` |
+| `ui.profile` | `profile` (facoltativo: `tutto`, `radio`, `rete`, `casa`) | `profile`, `profiles[]`: il profilo della Home (vedi sotto); senza argomenti lo legge |
 | `wids.state` | — | `active`, `channel`, `frames` (trame di gestione viste), `networks[{ssid,bssid,channel,auth,rssi,mine}]` (≤ 40), `channels[{channel,networks,frames}]` (13), `alarms[…]` (gli ultimi ≤ 20, come l'evento) |
 | `gpio.i2c_scan` | — | `devices[{addr,name}]` |
 | `gpio.pins` | — | `g1`, `g2` |
@@ -119,6 +130,35 @@ Il firmware **non può trasmettere** trame Wi-Fi fatte a mano: la funzione non c
 - `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa3`, `unknown`.
 - Sul Polpo è anche un'app (*Wi-Fi › Sentinella*) con le stesse regole; le «mie reti» stanno in
   `/polpo/wifi/mie_reti.json` (`[{"ssid": "…", "bssids": ["AA:BB:CC:DD:EE:FF"]}]`).
+
+## Rete e strumenti di rete (dalla 0.8.0)
+
+Il Polpo si collega come un telefono alle reti Wi-Fi **salvate** (fino a 8), con la password data da te sul Polpo o
+da Polpo Studio (con conferma sullo schermo). Collegato, offre alcuni strumenti di rete. Regole:
+
+- **Solo sulla tua rete.** `net.discover` e `net.ports` funzionano solo se la rete a cui il Polpo è collegato è
+  salvata come **tua** (`mine`), solo dentro la sua sottorete **privata** (10.x, 172.16–31.x, 192.168.x) e al massimo
+  sui 254 indirizzi del /24 in cui sta il Polpo. Altrimenti errore `denied` con il motivo. Niente indirizzi pubblici.
+- `net.discover`: richieste ARP alla sottorete, poi i nomi da mDNS (servizi comuni: stampanti, Chromecast, AirPlay,
+  condivisioni) e da SSDP (solo l'intestazione SERVER, nessuna pagina scaricata).
+- `net.ports`: un solo dispositivo per volta, solo connessioni TCP a un elenco fisso di 20 porte comuni (21, 22, 23,
+  25, 53, 80, 110, 139, 143, 443, 445, 515, 548, 554, 631, 1883, 3389, 8080, 8443, 9100), una alla volta, 300 ms
+  ciascuna. Si guarda solo se la porta accetta il collegamento: nessun dato inviato, nessuna prova di password,
+  nessuna ricerca di vulnerabilità.
+- `net.ping` e `net.dns` funzionano verso qualsiasi indirizzo (servono a capire se la connessione va).
+- Mentre il Polpo è collegato a una rete la Sentinella Wi-Fi non si accende (`busy`) e viceversa.
+- Sul Polpo: *Rete* nel menu (reti salvate, collega, informazioni, dispositivi, porte, ping con grafico, DNS) e
+  *Wi-Fi › Cercatore di segnale* (suona più in fretta avvicinandosi al router scelto).
+
+### Profili, ultima app e menu di accensione (sul Polpo)
+
+- **Profili della Home** (*Impostazioni › Profilo* o `ui.profile`): `tutto` (tutte le app), `radio` (Infrarossi,
+  Radio 433 MHz, NFC, GPIO e I2C, Script), `rete` (Wi-Fi, Bluetooth, Rete, BadUSB), `casa` (Infrarossi, Radio
+  433 MHz, Rete, Script). File, Diagnostica, Impostazioni e Info ci sono sempre.
+- **Fn + Tab** torna all'ultima app usata prima di quella aperta (come «alt-tab»).
+- **Fn + `** apre il menu di accensione: *Spegni lo schermo* (si riaccende con un tasto), *Sospendi* (si riprende
+  con il tasto laterale G0), *Spegni* (sonno profondo, si riaccende con G0; per spegnere del tutto c'è
+  l'interruttore), *Chiudi l'app*, *Riavvia*.
 
 ## Polpo Link via Bluetooth (dalla 0.6.0)
 

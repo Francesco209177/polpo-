@@ -61,6 +61,18 @@ _COMMAND_LIST = [
     CommandSpec("wids.start", True, False),
     CommandSpec("wids.stop", True, False),
     CommandSpec("wids.state", True, False),
+    # Rete: la password si salva solo con conferma sul Polpo; scoperta e porte solo sulla propria rete
+    CommandSpec("net.saved", True, False),
+    CommandSpec("net.save", True, True),
+    CommandSpec("net.forget", True, False),
+    CommandSpec("net.connect", True, False),
+    CommandSpec("net.disconnect", True, False),
+    CommandSpec("net.info", True, False),
+    CommandSpec("net.discover", True, False),
+    CommandSpec("net.ports", True, False),
+    CommandSpec("net.ping", True, False),
+    CommandSpec("net.dns", True, False),
+    CommandSpec("ui.profile", True, False),
     CommandSpec("gpio.i2c_scan", True, False),
     CommandSpec("gpio.pins", True, False),
     # PolpoScript: l'avvio di un programma dal PC chiede conferma sul Polpo

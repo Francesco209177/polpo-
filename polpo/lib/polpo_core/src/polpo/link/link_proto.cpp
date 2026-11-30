@@ -51,6 +51,13 @@ const std::vector<CommandSpec>& commands() {
         // Sentinella Wi-Fi: solo ascolto delle trame di gestione (non esiste un comando per trasmetterle)
         {"wids.start", true, false},     {"wids.stop", true, false},
         {"wids.state", true, false},
+        // Rete: la password si salva solo con conferma sul Polpo; scoperta e porte solo sulla propria rete
+        {"net.saved", true, false},      {"net.save", true, true},
+        {"net.forget", true, false},     {"net.connect", true, false},
+        {"net.disconnect", true, false}, {"net.info", true, false},
+        {"net.discover", true, false},   {"net.ports", true, false},
+        {"net.ping", true, false},       {"net.dns", true, false},
+        {"ui.profile", true, false},
         {"gpio.i2c_scan", true, false},  {"gpio.pins", true, false},
         // PolpoScript: l'avvio di un programma dal PC chiede conferma sul Polpo
         {"script.check", true, false},   {"script.run", true, true},
