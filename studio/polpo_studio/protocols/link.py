@@ -57,6 +57,10 @@ _COMMAND_LIST = [
     CommandSpec("nfc.write_ndef", True, True),
     CommandSpec("wifi.scan", True, False),
     CommandSpec("ble.scan", True, False),
+    # Sentinella Wi-Fi: solo ascolto delle trame di gestione (non esiste un comando per trasmetterle)
+    CommandSpec("wids.start", True, False),
+    CommandSpec("wids.stop", True, False),
+    CommandSpec("wids.state", True, False),
     CommandSpec("gpio.i2c_scan", True, False),
     CommandSpec("gpio.pins", True, False),
     # PolpoScript: l'avvio di un programma dal PC chiede conferma sul Polpo

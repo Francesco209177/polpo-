@@ -56,6 +56,9 @@ DTR attivo e RTS basso **prima** dell'apertura (alcune combinazioni riavviano l'
 | `nfc.write_ndef` | `kind` (`uri`/`text`), `value` (≤400 byte), `lang` | **conferma sul Polpo**, poi 15 s per appoggiare il tag; scrittura verificata |
 | `wifi.scan` | — | `networks[{ssid,bssid,rssi,channel,auth}]` (≤30) |
 | `ble.scan` | `ms` (≤10000) | `devices[{name,addr,rssi,mfr_id,connectable}]` (≤40) |
+| `wids.start` | `channel` (0 = salta i canali 1–13 ogni 250 ms, oppure 1–13 fisso), `mine` (facoltativo: `[{ssid, bssids[]}]`, ≤ 8 reti × 4 BSSID) | `channel`; la Sentinella Wi-Fi ascolta (vedi sotto); `busy` se è già accesa |
+| `wids.stop` | — | spegne la Sentinella |
+| `wids.state` | — | `active`, `channel`, `frames` (trame di gestione viste), `networks[{ssid,bssid,channel,auth,rssi,mine}]` (≤ 40), `channels[{channel,networks,frames}]` (13), `alarms[…]` (gli ultimi ≤ 20, come l'evento) |
 | `gpio.i2c_scan` | — | `devices[{addr,name}]` |
 | `gpio.pins` | — | `g1`, `g2` |
 | `script.check` | `file` (un `.polpo` dentro `/polpo/script`) | `valid`, `line`, `message`: controlla il programma senza eseguirlo |
@@ -91,6 +94,27 @@ Chiudere il collegamento (`bye`, o «scollega» sul Polpo) chiude anche il progr
 
 `bad_json`, `bad_request`, `line_too_long`, `unknown_cmd`, `not_connected`, `busy`, `bad_args`, `io_error`,
 `no_hardware`, `too_large`, `denied`, `timeout`, `unsupported`, `budget`.
+
+## Sentinella Wi-Fi (dalla 0.7.0)
+
+Un sensore **solo in ascolto** che segnala gli attacchi Wi-Fi intorno a te. Il Polpo mette la radio in modalità
+promiscua con il filtro **solo trame di gestione**: le trame di dati (i contenuti) non arrivano nemmeno al firmware.
+Il firmware **non può trasmettere** trame Wi-Fi fatte a mano: la funzione non c'è (lo controlla la CI).
+
+- Dalle trame legge solo: tipo e sottotipo, il BSSID della rete (l'indirizzo del router, pubblico), dai beacon e dalle
+  probe response il nome della rete e la sicurezza. Gli indirizzi dei **dispositivi delle persone** non si leggono né
+  si conservano; le richieste di probe sono ignorate; niente EAPOL, handshake o PMKID.
+- Eventi `wids.alarm {type, ssid, bssid, channel, count, rssi, t_s}` (al massimo uno ogni 30 s per rete e tipo):
+  - `deauth`: almeno 10 trame di disconnessione (deauthentication o disassociation) per la stessa rete in 2 s;
+  - `twin`: «rete gemella», una rete con lo stesso nome di un'altra ma BSSID diverso **e** sicurezza più debole
+    (per esempio aperta invece di WPA2): le reti con più router e la stessa sicurezza sono normali e non suonano;
+  - `impostor`: una delle **tue reti** (`mine`) trasmessa da un BSSID che non è suo;
+  - `beacon_flood`: almeno 30 BSSID mai visti prima in 60 s (molte reti finte che compaiono insieme).
+  `count` è il numero di trame che hanno fatto scattare l'allarme; `t_s` i secondi dall'accensione della Sentinella.
+- Evento `wids.stats {frames, networks, channel}` ogni 2 s mentre è accesa.
+- `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa3`, `unknown`.
+- Sul Polpo è anche un'app (*Wi-Fi › Sentinella*) con le stesse regole; le «mie reti» stanno in
+  `/polpo/wifi/mie_reti.json` (`[{"ssid": "…", "bssids": ["AA:BB:CC:DD:EE:FF"]}]`).
 
 ## Polpo Link via Bluetooth (dalla 0.6.0)
 

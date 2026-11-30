@@ -48,6 +48,9 @@ const std::vector<CommandSpec>& commands() {
         {"rf.raw.stop", true, false},    {"rf.tx", true, true},
         {"nfc.read", true, false},       {"nfc.write_ndef", true, true},
         {"wifi.scan", true, false},      {"ble.scan", true, false},
+        // Sentinella Wi-Fi: solo ascolto delle trame di gestione (non esiste un comando per trasmetterle)
+        {"wids.start", true, false},     {"wids.stop", true, false},
+        {"wids.state", true, false},
         {"gpio.i2c_scan", true, false},  {"gpio.pins", true, false},
         // PolpoScript: l'avvio di un programma dal PC chiede conferma sul Polpo
         {"script.check", true, false},   {"script.run", true, true},
