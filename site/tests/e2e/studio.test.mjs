@@ -261,3 +261,22 @@ test("Studio: un tag NFC simulato letto, analizzato, salvato e scritto con labor
   assert.deepEqual(problemi, []);
   await contesto.close();
 });
+
+test("Studio: nessuna scheda esce dallo schermo del telefono, anche con i caratteri più grandi", { skip: salta }, async () => {
+  const { pagina, contesto, problemi } = await apriStudio();
+  const moduli = await pagina.evaluate(() => [...document.querySelectorAll(".st-scheda")].map((a) => a.dataset.modulo));
+  assert.ok(moduli.length > 10);
+  // altri sistemi hanno caratteri più larghi: qui si ingrandiscono del 25%
+  await pagina.evaluate(() => { document.documentElement.style.fontSize = "20px"; document.body.style.fontSize = "20px"; });
+  const larghe = [];
+  for (const m of moduli) {
+    await pagina.evaluate((x) => { location.hash = x; }, m);
+    await pagina.waitForTimeout(50);
+    larghe.push(...await pagina.evaluate((x) => [...document.querySelectorAll(`#m-${x} .st-campo`)]
+      .filter((f) => f.scrollWidth > f.clientWidth + 1).map((f) => f.closest("[data-funzione]").dataset.funzione), m));
+  }
+  assert.deepEqual(larghe, []);
+  assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
+  assert.deepEqual(problemi, []);
+  await contesto.close();
+});

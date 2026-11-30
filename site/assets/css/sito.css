@@ -466,6 +466,15 @@ html:has(body.pagina-studio) { scroll-padding: 96px 0 88px; }
 .st-funz h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 0; font-size: 1.08rem; }
 .st-motivo { color: var(--muted); }
 .st-campo { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
+/* Niente dentro una scheda deve allargarla oltre lo schermo del telefono, anche con caratteri più larghi: la colonna
+   non supera la scheda, i campi si restringono, le parole lunghe (BSSID, percorsi) vanno a capo. */
+.st-campo { grid-template-columns: minmax(0, 1fr); }
+.st-campo > * { min-width: 0; max-width: 100%; }
+.st-campo select, .st-campo input, .st-campo textarea { max-width: 100%; min-width: 0; }
+.st-campo .btn-row > * { min-width: 0; max-width: 100%; }
+.st-campo .btn { white-space: normal; text-align: center; }
+.st-campo p, .st-campo li, .st-campo label, .st-campo .st-nfc { overflow-wrap: anywhere; }
+.st-campo label { display: block; }
 .st-campo:disabled { opacity: .55; }
 .st-funz[data-stato="non_disponibile"] .st-campo:empty, .st-campo:empty { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
